@@ -19,3 +19,17 @@ O extrato agrupa os lançamentos por dia. Cada linha mostra o nome, a categoria 
 ## No celular
 
 [Saldo do mês](inicio.webp) · [Gastos por categoria](graficos.webp) · [Contas a vencer](agenda.webp) · [Smart Sync](sync.webp)
+
+## Widgets do Android
+
+Pressione uma área livre da tela inicial e abra **Widgets → Centavento**. Escolha um dos nove modelos e selecione uma conta ou um orçamento, se solicitado. Ative **Exibir dados na tela inicial** apenas se quiser mostrar os valores com o aparelho desbloqueado.
+
+## Auditoria visual
+
+Para a capa, renderizamos o painel em 1360 × 850 e a tela de aparência em 390 × 779 com dados fictícios da [versão 1.0 (18)](../COMPILACAO.json). O painel mostra o mesmo saldo e fluxo mensal da galeria. A tela de aparência mostra o tema Esmeralda do plano Grátis.
+
+## Plano de evolução
+
+Antes do teste fechado, vamos verificar a compatibilidade das bibliotecas de cobrança com a licença do aplicativo, testar a recuperação do Plus e conferir a restauração de backups em outro aparelho.
+
+[Privacidade](https://odevfigueiredo.github.io/Centavento-Play/privacidade.html) · [Exclusão de conta e dados](https://odevfigueiredo.github.io/Centavento-Play/exclusao.html) · [Suporte](mailto:figueiredomotion@gmail.com) · [Versões e código-fonte](https://odevfigueiredo.github.io/Centavento-Play/fontes.html)

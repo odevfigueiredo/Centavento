@@ -1,0 +1,32 @@
+<p align="center">
+  <img src="app/assets/branding/centavento.png" width="76" alt="" />
+</p>
+
+<h1 align="center">Centavento</h1>
+
+<p align="center">Manage your finances offline on Android, Windows and Linux.</p>
+
+<p align="center">
+  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-18">Release 1.0 (18)</a> ·
+  <a href="docs/FONTE_ANDROID.md">Technical guide</a> ·
+  <a href="apresentacao/GALERIA.md">Gallery</a> ·
+  <a href="apresentacao/GALERIA.md#auditoria-visual">Visual audit (PT)</a> ·
+  <a href="apresentacao/GALERIA.md#plano-de-evolução">Roadmap (PT)</a> ·
+  <a href="README.md">Português</a>
+</p>
+
+## On your device
+
+- Track accounts, transactions, budgets and goals without signing up.
+- On Android, review Smart Sync suggestions before saving transactions.
+- Pick from [nine Android widgets](apresentacao/GALERIA.md#widgets-do-android) that follow the app accent and show next month’s entries, overdue items and today’s spending.
+- Optionally connect your devices to a private server for sync and browser access.
+
+> **Android upgrade** — Version 1.0 (18) is in internal testing on Google Play. Before uninstalling, export a full SQLite backup and your attachments. Check that the files are saved outside the app. [Source and build settings](COMPILACAO.json).
+
+[GPL-3.0 license](LICENSE) · [Credits and dependencies](NOTICE.md)
+
+<p align="center">
+  <a href="docs/screenshots/crescente/Centavento-D-Painel.webp"><img src="docs/screenshots/crescente/Centavento-D-Painel.webp" width="100%" alt="Centavento — Cada centavo conta. Windows dashboard, Android appearance settings and budget widget with sample data." /></a><br/>
+  <em>Crescente design on Windows and Android · Sample data</em>
+</p>
