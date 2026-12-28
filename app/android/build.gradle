@@ -1,0 +1,56 @@
+buildscript {
+    ext.kotlin_version = '2.1.21'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.10.1'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.buildDir = '../build'
+subprojects {
+    // Some inherited plugins request obsolete AGP/Kotlin toolchains. Use one
+    // tested toolchain across the application and its Android libraries.
+    buildscript {
+        configurations.configureEach {
+            resolutionStrategy.eachDependency { details ->
+                if (details.requested.group == 'com.android.tools.build' &&
+                    details.requested.name == 'gradle') {
+                    details.useVersion '8.10.1'
+                }
+                if (details.requested.group == 'org.jetbrains.kotlin') {
+                    details.useVersion '2.1.21'
+                }
+            }
+        }
+    }
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    if (project.name != 'app') {
+        afterEvaluate { child ->
+            if (child.hasProperty('android')) {
+                // Old libraries need newer Android resources, while libraries
+                // already targeting 34 retain their original API annotations.
+                def level = (child.android.compileSdkVersion.toString() =~ /\d+/)
+                if (level.find() && level.group().toInteger() < 34) {
+                    child.android.compileSdkVersion 34
+                }
+            }
+        }
+    }
+    project.evaluationDependsOn(':app')
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

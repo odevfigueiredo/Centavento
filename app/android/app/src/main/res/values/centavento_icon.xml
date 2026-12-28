@@ -1,0 +1,13 @@
+<resources>
+    <color name="centavento_icon_background">#081610</color>
+    <color name="centavento_emerald">#18D78B</color>
+    <color name="centavento_mint">#5EE5B0</color>
+    <color name="centavento_cyan">#61D9F4</color>
+    <color name="centavento_blue">#92BBFF</color>
+    <color name="centavento_lavender">#B9A2FF</color>
+    <color name="centavento_violet">#944BFF</color>
+    <color name="centavento_coral">#FF8D9E</color>
+    <color name="centavento_amber">#FFB870</color>
+    <color name="centavento_gold">#E3C58A</color>
+    <color name="centavento_silver">#B7C8D9</color>
+</resources>

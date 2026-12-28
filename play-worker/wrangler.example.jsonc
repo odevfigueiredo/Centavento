@@ -1,0 +1,22 @@
+{
+  "name": "centavento-interno",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["17 4 * * *"] },
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "8271", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "centavento-interno", "database_id": "SUBSTITUIR_PELO_ID_DO_D1" }
+  ],
+  "vars": {
+    "PUBLIC_URL": "https://centavento-interno.SUBDOMINIO.workers.dev",
+    "STAGE": "internal",
+    "ENABLE_BILLING": "false",
+    "TEST_EMAIL": "figueiredomotion@gmail.com",
+    "WEB_ORIGIN": ""
+  }
+}

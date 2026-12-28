@@ -1,0 +1,12 @@
+{
+  "dartDefines": {
+    "CENTAVENTO_BILLING": "true",
+    "CENTAVENTO_LICENSE_TEST": "true",
+    "CENTAVENTO_PLAY": "true",
+    "PLAY_PRIVACY_URL": "https://odevfigueiredo.github.io/Centavento-Play/privacidade.html",
+    "PLAY_SOURCE_URL": "https://raw.githubusercontent.com/odevfigueiredo/Centavento-Play/main/fontes/Centavento-Play-1.0-18-Billing-Interno-fonte.zip",
+    "PLAY_VERIFIER_URL": "https://centavento-interno.figueiredojonatha042.workers.dev/verify"
+  },
+  "version": "1.0",
+  "versionCode": 18
+}

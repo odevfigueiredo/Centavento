@@ -1,0 +1,8 @@
+Centavento 1.0 • Figueiredo Motion
+22 de dezembro de 2026 • figueiredomotion@gmail.com
+
+O programa e suas modificações são distribuídos sob a Licença Pública Geral GNU, versão 3 (GPLv3). Cada biblioteca e fonte mantém seus respectivos avisos. Esta licença não implica endosso comercial dos titulares.
+
+O Centavento Plus reúne os recursos adicionais da distribuição oficial. A compra não restringe os direitos de estudo, modificação e redistribuição previstos na GPLv3.
+
+O código correspondente deve ser oferecido sem cobrança adicional com a versão publicada. Consulte Licenças e créditos → Código-fonte ou a cópia distribuída junto ao pacote de teste. Os dados dos usuários e as chaves privadas ficam fora da distribuição.

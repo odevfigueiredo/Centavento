@@ -1,0 +1,20 @@
+<resources>
+    <string name="cv_quick">Quick entry</string>
+    <string name="cv_quick_demo" formatted="false">Expense  ·  Income  ·  Transfer</string>
+    <string name="cv_balance">Account balance</string>
+    <string name="cv_balance_demo" formatted="false">$2,480.00</string>
+    <string name="cv_budget">Budget</string>
+    <string name="cv_budget_demo" formatted="false">65%  ·  $350</string>
+    <string name="cv_due">Bills due</string>
+    <string name="cv_due_demo" formatted="false">Energy  ·  Dec 12</string>
+    <string name="cv_flow">Monthly flow</string>
+    <string name="cv_flow_demo" formatted="false">+ $1,650.00</string>
+    <string name="cv_review">Smart Sync</string>
+    <string name="cv_review_demo" formatted="false">3 suggestions</string>
+    <string name="cv_next">Upcoming · next month</string>
+    <string name="cv_next_demo" formatted="false">January  ·  4 scheduled</string>
+    <string name="cv_late">Overdue</string>
+    <string name="cv_late_demo" formatted="false">2 pending</string>
+    <string name="cv_today">Spent today</string>
+    <string name="cv_today_demo" formatted="false">$72.50</string>
+</resources>

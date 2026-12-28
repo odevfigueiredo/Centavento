@@ -1,0 +1,9 @@
+{
+  "name": "centavento-play-worker",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "scripts": { "test": "node --test test.mjs" },
+  "devDependencies": { "miniflare": "5.20261217.1", "wrangler": "4.177.0" }
+}

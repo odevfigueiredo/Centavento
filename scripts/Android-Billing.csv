@@ -1,0 +1,14 @@
+Variante;Grupo;Artefato;Versão;Declaração do POM;URL
+Somente Billing;com.android.billingclient;billing;8.3.0;Android Software Development Kit License;https://developer.android.com/studio/terms.html
+Somente Billing;com.google.android.datatransport;transport-api;3.0.0;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt
+Somente Billing;com.google.android.datatransport;transport-backend-cct;3.1.8;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt
+Somente Billing;com.google.android.datatransport;transport-runtime;3.1.8;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt
+Somente Billing;com.google.android.gms;play-services-base;18.5.0;Android Software Development Kit License;https://developer.android.com/studio/terms.html
+Somente Billing;com.google.android.gms;play-services-basement;18.9.0;Android Software Development Kit License;https://developer.android.com/studio/terms.html
+Somente Billing;com.google.android.gms;play-services-location;19.0.0;Android Software Development Kit License;https://developer.android.com/studio/terms.html
+Somente Billing;com.google.android.gms;play-services-places-placereport;17.0.0;Android Software Development Kit License;https://developer.android.com/studio/terms.html
+Somente Billing;com.google.android.gms;play-services-tasks;18.2.0;Android Software Development Kit License;https://developer.android.com/studio/terms.html
+Somente Billing;com.google.firebase;firebase-encoders;17.0.0;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt
+Somente Billing;com.google.firebase;firebase-encoders-json;18.0.0;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt
+Somente Billing;com.google.firebase;firebase-encoders-proto;16.0.0;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt
+Somente Billing;javax.inject;javax.inject;1;The Apache Software License, Version 2.0;http://www.apache.org/licenses/LICENSE-2.0.txt

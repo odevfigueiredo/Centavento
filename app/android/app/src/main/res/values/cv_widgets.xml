@@ -1,0 +1,20 @@
+<resources>
+    <string name="cv_quick">Novo lançamento</string>
+    <string name="cv_quick_demo" formatted="false">Despesa  ·  Receita  ·  Transferir</string>
+    <string name="cv_balance">Saldo da conta</string>
+    <string name="cv_balance_demo" formatted="false">R$ 2.480,00</string>
+    <string name="cv_budget">Orçamento</string>
+    <string name="cv_budget_demo" formatted="false">65%  ·  R$ 350</string>
+    <string name="cv_due">Vencimentos</string>
+    <string name="cv_due_demo" formatted="false">Energia  ·  12 dez</string>
+    <string name="cv_flow">Fluxo do mês</string>
+    <string name="cv_flow_demo" formatted="false">+ R$ 1.650,00</string>
+    <string name="cv_review">Smart Sync</string>
+    <string name="cv_review_demo" formatted="false">3 sugestões</string>
+    <string name="cv_next">Por vir · próximo mês</string>
+    <string name="cv_next_demo" formatted="false">Janeiro  ·  4 agendados</string>
+    <string name="cv_late">Atrasados</string>
+    <string name="cv_late_demo" formatted="false">2 pendentes</string>
+    <string name="cv_today">Gastos de hoje</string>
+    <string name="cv_today_demo" formatted="false">R$ 72,50</string>
+</resources>

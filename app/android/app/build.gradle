@@ -1,0 +1,120 @@
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterRoot = localProperties.getProperty('flutter.sdk')
+if (flutterRoot == null) {
+    throw new GradleException("Flutter SDK not found. Define location with flutter.sdk in the local.properties file.")
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+if (flutterVersionCode == null) {
+    flutterVersionCode = '1'
+}
+
+def flutterVersionName = localProperties.getProperty('flutter.versionName')
+if (flutterVersionName == null) {
+    flutterVersionName = '1.0'
+}
+
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply from: "$flutterRoot/packages/flutter_tools/gradle/flutter.gradle"
+// No upstream Google services configuration.
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+def playEdition = (project.findProperty('dart-defines') ?: '').split(',').any {
+    new String(it.decodeBase64(), 'UTF-8') == 'CENTAVENTO_PLAY=true'
+}
+
+def previewEdition = playEdition && (project.findProperty('dart-defines') ?: '').split(',').any {
+    new String(it.decodeBase64(), 'UTF-8') == 'CENTAVENTO_PREVIEW=true'
+}
+
+// Proprietary Play Billing is isolated from the default GPL builds.
+def playBilling = playEdition && !previewEdition && (project.findProperty('dart-defines') ?: '').split(',').any {
+    new String(it.decodeBase64(), 'UTF-8') == 'CENTAVENTO_BILLING=true'
+}
+android {
+    namespace "br.com.jonatha.lume"
+    compileSdkVersion 36
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+        main.java.srcDirs += (playBilling ? 'src/store/kotlin' : 'src/community/kotlin')
+    }
+
+    defaultConfig {
+        applicationId (playEdition ? "br.com.figueiredomotion.centavento" : "br.com.jonatha.lume")
+        if (previewEdition) applicationIdSuffix '.previa'
+        manifestPlaceholders['centaventoLabel'] = previewEdition ? 'Centavento Prévia' : 'Centavento'
+        minSdkVersion (playEdition ? 24 : 23)
+        targetSdkVersion (playEdition ? 36 : 35)
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+        multiDexEnabled true
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    kotlinOptions { jvmTarget = "1.8" }
+
+    lintOptions {
+        disable 'InvalidPackage'
+        disable "Instantiatable"
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+      // Flag to enable support for the new language APIs
+      coreLibraryDesugaringEnabled true
+      // Sets Java compatibility to Java 8
+      sourceCompatibility JavaVersion.VERSION_1_8
+      targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        release {
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+            storePassword keystoreProperties['storePassword']
+        }
+    }
+    buildTypes {
+        release {
+            // The store bundle is signed separately with the upload key by build-play.ps1.
+            signingConfig = playEdition ? null :
+                (keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug)
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+dependencies {
+    if (playBilling) {
+        implementation 'com.android.billingclient:billing:8.3.0'
+    }
+    testImplementation 'junit:junit:4.13.2'
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.emoji2:emoji2-emojipicker:1.6.0'
+    implementation 'androidx.window:window:1.0.0'
+    implementation 'androidx.window:window-java:1.0.0'
+
+}

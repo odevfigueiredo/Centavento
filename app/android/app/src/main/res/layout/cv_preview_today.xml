@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp"
+    android:background="@drawable/cv_surface">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:drawableStart="@drawable/cv_today" android:drawablePadding="7dp" android:gravity="center_vertical"
+        android:text="@string/cv_today" android:textColor="#ECF8F4" android:textStyle="bold" android:textSize="14sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="5dp" android:text="@string/cv_today_demo" android:textColor="#77EABE"
+        android:textStyle="bold" android:textSize="17sp" />
+</LinearLayout>

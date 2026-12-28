@@ -1,0 +1,6 @@
+account,amount,currency,title,note,date,income,type,category name,subcategory name,color,icon,emoji,budget,objective
+Carteira demo,-78.90,BRL,Mercado,,2026-11-29 10:00:00,false,null,Alimentação,Supermercado,,,,,
+Carteira demo,-14.50,BRL,Passagens,,2026-11-28 08:20:00,false,null,Transporte,Ônibus,,,,,
+Carteira demo,-39.90,BRL,Streaming,,2026-11-27 20:00:00,false,null,Assinaturas,,,,,,
+Carteira demo,3200.00,BRL,Salário,,2026-11-26 09:00:00,true,null,Trabalho,,,,,,
+Carteira demo,-128.00,BRL,Internet,,2026-11-25 19:00:00,false,null,Moradia,,,,,,
