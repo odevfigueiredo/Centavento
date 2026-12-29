@@ -15,6 +15,7 @@
   "vars": {
     "PUBLIC_URL": "https://centavento-producao.SUBDOMINIO.workers.dev",
     "STAGE": "production",
+    "PLAY_LICENSE_SANDBOX": "false",
     "ENABLE_BILLING": "false",
     "WEB_ORIGIN": ""
   }

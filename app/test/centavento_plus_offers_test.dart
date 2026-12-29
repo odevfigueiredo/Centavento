@@ -56,6 +56,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+      'Planos e restauração têm rótulos centralizados e alvos de toque amplos',
+      (tester) async {
+    for (final width in [320.0, 390.0, 720.0]) {
+      await render(tester, _Catalog(), width: width, dark: width == 390);
+      for (final name in [
+        'Assinar plano mensal',
+        'Assinar plano anual',
+        'Comprar acesso vitalício',
+        'Restaurar compras',
+      ]) {
+        final label = find.text(name);
+        final button =
+            find.ancestor(of: label, matching: find.byType(FilledButton));
+        expect(tester.getCenter(label).dx, closeTo(width / 2, .5));
+        expect(tester.getCenter(button).dx, closeTo(width / 2, .5));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        expect(tester.widget<Text>(label).textAlign, TextAlign.center);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   for (final (m, y, badge) in [
     (r'R$ 7,90', r'R$ 59,90', 'Economize 36%'),
     ('R\$\u00a07,99', 'R\$\u00a059,99', 'Economize 37%'),

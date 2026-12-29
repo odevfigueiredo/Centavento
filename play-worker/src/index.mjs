@@ -42,7 +42,10 @@ async function route(req,env) {
     const play=await publisher(env);
     const billing=!!play && await play.ready();
     requireOk(billing || env.ENABLE_BILLING==='false',503);
-    return Response.json({status:'ok',package:pkg,billing,testPurchases:billing && env.STAGE==='internal'});
+    // testPurchases identifies the test-only endpoint for existing Android builds.
+    const sandbox=billing && env.STAGE==='production' && env.PLAY_LICENSE_SANDBOX==='true';
+    return Response.json({status:'ok',package:pkg,billing,testPurchases:billing && env.STAGE==='internal',
+      ...(sandbox?{licenseSandbox:true}:{})});
   }
   if (path==='/login') return login(env,key,url);
   if (path==='/callback') return callback(env,key,req,url);

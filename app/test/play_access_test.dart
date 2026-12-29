@@ -17,12 +17,16 @@ void main() {
   const channel = MethodChannel('billing/test');
   late PlayAccess store;
   bool plus = false, pending = false, wrong = false;
+  bool hasReceipt = false;
+  String? receiptStatus;
   bool? acceptsOrders;
   late Map<String, dynamic> health;
   int healthCode = 200;
   int price = 790, remaining = 3600, launched = 0;
   setUp(() async {
     plus = pending = wrong = false;
+    hasReceipt = false;
+    receiptStatus = null;
     acceptsOrders = true;
     healthCode = 200;
     health = {
@@ -44,6 +48,8 @@ void main() {
           };
         case 'owned':
           return [
+            if (hasReceipt)
+              {'id': subSku, 'token': 'monthly', 'pending': false},
             if (pending) {'id': subSku, 'token': 'waiting', 'pending': true}
           ];
         case 'buy':
@@ -77,10 +83,13 @@ void main() {
           }
           expect(r.url.path, '/verify');
           expect(r.headers['authorization'], 'Bearer example');
-          expect(jsonDecode(r.body), isEmpty);
+          expect(jsonDecode(r.body), [
+            if (hasReceipt) {'id': subSku, 'token': 'monthly'}
+          ]);
           return http.Response(
               jsonEncode({
                 'account': wrong ? 'other' : 'user',
+                if (receiptStatus != null) 'purchaseStatus': receiptStatus,
                 'plus': plus,
                 if (acceptsOrders != null) 'billing': acceptsOrders,
                 'until':
@@ -285,6 +294,73 @@ void main() {
     await store.buy('mensal');
     expect(launched, 1);
     expect(store.canBuy(lifeSku), isFalse);
+  });
+  test(
+      'unconfirmed monthly receipt shows prices but never launches a second order',
+      () async {
+    hasReceipt = true;
+    for (final status in [
+      null,
+      'account',
+      'unconfirmed',
+      'test',
+      'live',
+      'paused',
+      'unknown'
+    ]) {
+      receiptStatus = status;
+      await store.refresh();
+      expect(store.prices.keys, containsAll(products));
+      expect(store.checkingPurchase, isTrue);
+      for (final id in products) {
+        expect(store.canBuy(id), isFalse);
+        await store.buy(id);
+      }
+      expect(launched, 0);
+    }
+    receiptStatus = 'expired';
+    await store.recheck();
+    expect(store.checkingPurchase, isFalse);
+    expect(products.every(store.canBuy), isTrue);
+    await store.buy('mensal');
+    expect(launched, 1);
+  });
+  test('an unresolved receipt detected just before checkout halts the purchase',
+      () async {
+    await store.refresh();
+    hasReceipt = true;
+    await store.buy('mensal');
+    expect(launched, 0);
+    expect(store.message, contains('confirmação'));
+    expect(store.prices.length, 3);
+    plus = true;
+    await store.recheck();
+    expect(store.plan, Plan.plus);
+    expect(store.checkingPurchase, isFalse);
+    expect(store.canBuy(lifeSku), isFalse);
+  });
+  testWidgets(
+      'receipt verification retries without another payment and clears on refund',
+      (tester) async {
+    hasReceipt = true;
+    await tester.pumpWidget(MaterialApp(home: PremiumPage(access: store)));
+    await tester.pumpAndSettle();
+    expect(find.text('Verificar compra'), findsOneWidget);
+    expect(find.textContaining('Indisponível no Google Play'), findsNothing);
+    expect(find.text('Assinar plano mensal'), findsNothing);
+    expect(store.prices.length, 3);
+    plus = true;
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(store.plan, Plan.plus);
+    expect(launched, 0);
+    plus = hasReceipt = false;
+    await store.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Assinar plano mensal'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    store.dispose();
+    store = PlayAccess(edition: false);
   });
   test('logout removes the old Play catalog', () async {
     await store.refresh();

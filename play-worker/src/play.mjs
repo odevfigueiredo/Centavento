@@ -80,22 +80,26 @@ export async function entitlement(api,stage,uid,kind,token) {
   return (await inspect(api,stage,uid,kind,token)).until;
 }
 
-async function inspect(api,stage,uid,kind,token) {
+async function inspect(api,stage,uid,kind,token,allowSandbox=false) {
   requireOk(stage==='internal' || stage==='production',503);
   const data=await api.get(kind,token);
-  const result={until:0,retryAt:0};
+  const result={until:0,retryAt:0,status:'unconfirmed'};
   if (!data) return result;
   const test=data.testPurchase!=null || data.testPurchaseContext!=null;
-  if (test !== (stage==='internal')) return result;
+  // This decision uses only Android Publisher's response, never client flags.
+  const sandbox=test && stage==='production' && allowSandbox;
+  if (test !== (stage==='internal') && !sandbox) return {...result,status:test?'test':'live'};
   let until=0;
   if (kind===subscription) {
-    if (data.externalAccountIdentifiers?.obfuscatedExternalAccountId!==uid) return result;
+    const account=data.externalAccountIdentifiers?.obfuscatedExternalAccountId;
+    if (account!==uid) return {...result,status:account?'account':'unconfirmed'};
     const items=(data.lineItems || []).filter(item=>item.productId===subscription &&
       ['mensal','anual'].includes(item.offerDetails?.basePlanId));
     if (!items.length) return result;
     if (['SUBSCRIPTION_STATE_ON_HOLD','SUBSCRIPTION_STATE_PAUSED'].includes(data.subscriptionState)) {
-      return {...result,retryAt:now()+86400};
+      return {...result,status:'paused',retryAt:sandbox?0:now()+86400};
     }
+    if (data.subscriptionState==='SUBSCRIPTION_STATE_EXPIRED') return {...result,status:'expired'};
     if (!['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD',
           'SUBSCRIPTION_STATE_CANCELED'].includes(data.subscriptionState)) return result;
     for (const item of items) {
@@ -103,17 +107,20 @@ async function inspect(api,stage,uid,kind,token) {
       if (Number.isFinite(expiry)) until=Math.max(until,expiry);
     }
   } else if (kind===lifetime) {
-    if (data.obfuscatedExternalAccountId!==uid || data.purchaseStateContext?.purchaseState!=='PURCHASED' ||
+    if (data.obfuscatedExternalAccountId!==uid)
+      return {...result,status:data.obfuscatedExternalAccountId?'account':'unconfirmed'};
+    if (data.purchaseStateContext?.purchaseState!=='PURCHASED' ||
         data.productLineItem?.length!==1 || data.productLineItem[0]?.productId!==lifetime) return result;
     const offer=data.productLineItem[0].productOfferDetails;
     if (!offer || offer.purchaseOptionId!=='vitalicio' || (offer.quantity??1)!==1 ||
         (offer.refundableQuantity??1)!==1 || offer.consumptionState==='CONSUMPTION_STATE_CONSUMED') return result;
     until=253402300799;
   }
-  if (until<=now()) return result;
+  if (until<=now()) return until>0 && data.subscriptionState==='SUBSCRIPTION_STATE_CANCELED'
+    ? {...result,status:'expired'} : result;
   if (data.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING') await api.ack(kind,token);
   else if (data.acknowledgementState!=='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED') return result;
-  return {...result,until};
+  return {...result,status:'active',sandbox,until:sandbox?Math.min(now()+300,until):until};
 }
 
 const receiptLabel=(stage,uid,id,kind)=>[stage,'play',uid,kind,id].join(':');
@@ -184,11 +191,25 @@ export async function verify(env,key,user,rows) {
   // A catalog outage must block checkout while allowing previously paid accounts to revalidate.
   try { response.billing=await api.ready(); } catch { response.billing=false; }
   const checked=await Promise.all([...receipts].map(async([id,r])=>({
-    ...r,id,...await inspect(api,env.STAGE,uid,r.kind,r.token)
+    ...r,id,...await inspect(api,env.STAGE,uid,r.kind,r.token,
+      !r.previous && env.PLAY_LICENSE_SANDBOX==='true')
   })));
+  // Terminal receipts may linger in the Play cache after a test expires.
+  // Never clear an unresolved purchase just because an older one expired.
+  const statuses=checked.filter(r=>!r.previous).map(r=>r.status);
+  if (statuses.length) response.purchaseStatus=
+    statuses.find(s=>s!=='expired' && s!=='active') || (statuses.includes('active')?'active':'expired');
   const updates=[];
-  for (const {id,kind,token,previous,until,retryAt} of checked) {
+  let sandboxGrant;
+  for (const {id,kind,token,previous,until,retryAt,sandbox,status} of checked) {
+    if (status==='paused') response.purchaseStatus='paused';
     if (retryAt) response.billing=false;
+    // A timed test grant requires the device to submit proof each time.
+    // It must never reach commercial storage, renewal jobs or other sessions.
+    if (sandbox) {
+      if (!sandboxGrant || until> sandboxGrant.until) sandboxGrant={until,kind};
+      continue;
+    }
     if (previous && (!until || until!==previous.until || previous.retry_at)) {
       updates.push(existingUpdate(db,previous,until,retryAt));
     }
@@ -208,6 +229,11 @@ export async function verify(env,key,user,rows) {
     const changes=await db.batch(updates);
     // A concurrent update calls for a retry, not an authentication failure.
     requireOk(changes.every(r=>r.meta.changes>0),503);
+  }
+  if (!response.until && sandboxGrant && sandboxGrant.until>now()) {
+    response.until=Math.min(sandboxGrant.until,user.until);
+    response.subscription=sandboxGrant.kind===subscription;
+    response.licenseTest=true;
   }
   response.plus=response.until>now();
   return response;

@@ -87,6 +87,9 @@ class _PremiumPageState extends State<PremiumPage> {
     final code = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
+        actionsOverflowButtonSpacing: 8,
         title: const Text('Demonstração do Plus'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -119,6 +122,9 @@ class _PremiumPageState extends State<PremiumPage> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+                actionsAlignment: MainAxisAlignment.center,
+                actionsOverflowAlignment: OverflowBarAlignment.center,
+                actionsOverflowButtonSpacing: 8,
                 title: const Text('Excluir conta Centavento?'),
                 content: const Text(
                     'Remove o acesso de todos os aparelhos e os vínculos de compras. O extrato local e as cópias do Drive permanecem. Excluir a conta não cancela a assinatura no Google Play.'),
@@ -145,7 +151,7 @@ class _PremiumPageState extends State<PremiumPage> {
         appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
-            centerTitle: false,
+            centerTitle: true,
             title: LayoutBuilder(builder: (ctx, size) {
               const title = 'Planos do Centavento';
               final p = TextPainter(
@@ -190,16 +196,19 @@ class _PremiumPageState extends State<PremiumPage> {
                                       const SizedBox(height: 10),
                                       const Text(
                                           'Prévia sem cobrança. Experimente os dois planos até reiniciar o aplicativo.'),
-                                      Wrap(spacing: 8, children: [
-                                        for (final p in Plan.values)
-                                          ChoiceChip(
-                                              key:
-                                                  ValueKey('preview-' + p.name),
-                                              label: Text(p.title),
-                                              selected: store.plan == p,
-                                              onSelected: (_) =>
-                                                  store.simulate(p))
-                                      ])
+                                      Wrap(
+                                          alignment: WrapAlignment.center,
+                                          spacing: 8,
+                                          children: [
+                                            for (final p in Plan.values)
+                                              ChoiceChip(
+                                                  key: ValueKey(
+                                                      'preview-' + p.name),
+                                                  label: Text(p.title),
+                                                  selected: store.plan == p,
+                                                  onSelected: (_) =>
+                                                      store.simulate(p))
+                                          ])
                                     ],
                                     if (store.configured) ...[
                                       const SizedBox(height: 12),
@@ -215,53 +224,77 @@ class _PremiumPageState extends State<PremiumPage> {
                                                 padding:
                                                     const EdgeInsets.symmetric(
                                                         vertical: 8),
-                                                child: Text(store.message!))),
+                                                child: Text(store.message!,
+                                                    textAlign:
+                                                        TextAlign.center))),
+                                      if (store.canRecheck)
+                                        _PlanButton(
+                                          label: store.checkingPurchase
+                                              ? 'Verificar compra'
+                                              : 'Atualizar planos',
+                                          icon: Icons.refresh_rounded,
+                                          onPressed:
+                                              store.busy ? null : store.recheck,
+                                        ),
                                       if (loggedOut) ...[
                                         if (offers)
                                           const Padding(
                                               padding:
-                                                  EdgeInsets.only(bottom: 8),
+                                                  EdgeInsets.only(bottom: 10),
                                               child: Text(
-                                                  'Entre com Google para ver os preços ou restaurar suas compras.')),
-                                        FilledButton.icon(
-                                            onPressed: store.busy
-                                                ? null
-                                                : () => store.signIn(context),
-                                            icon: const Icon(
-                                                Icons.account_circle_outlined),
-                                            label: const Text(
-                                                'Entrar com Google',
-                                                textAlign: TextAlign.center)),
+                                                  'Entre com Google para ver os preços ou restaurar suas compras.',
+                                                  textAlign: TextAlign.center)),
+                                        _PlanButton(
+                                          label: 'Entrar com Google',
+                                          icon: Icons.account_circle_outlined,
+                                          primary: true,
+                                          onPressed: store.busy
+                                              ? null
+                                              : () => store.signIn(context),
+                                        ),
                                         if (licenseTest && store.billing)
                                           TextButton(
                                               onPressed:
                                                   store.busy ? null : _demo,
                                               child: const Text(
-                                                  'Demonstração com convite')),
+                                                  'Demonstração com convite',
+                                                  textAlign: TextAlign.center)),
                                       ],
                                       if (store.demo)
-                                        OutlinedButton(
+                                        _PlanButton(
+                                            label: 'Encerrar demonstração',
+                                            icon: Icons.logout_rounded,
                                             onPressed: store.busy
                                                 ? null
-                                                : () => store.disconnect(),
-                                            child: const Text(
-                                                'Encerrar demonstração')),
-                                      if (store.subscribed && store.billing)
-                                        OutlinedButton(
-                                            onPressed: () => launchUrl(Uri.https(
-                                                'play.google.com',
-                                                '/store/account/subscriptions')),
-                                            child: const Text(
-                                                'Gerenciar assinatura no Google Play',
-                                                textAlign: TextAlign.center)),
+                                                : () => store.disconnect()),
+                                      if ((store.subscribed ||
+                                              store.checkingPurchase) &&
+                                          store.billing)
+                                        Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 10),
+                                            child: _PlanButton(
+                                                label:
+                                                    'Gerenciar assinatura no Google Play',
+                                                icon: Icons.open_in_new_rounded,
+                                                onPressed: () => launchUrl(
+                                                    Uri.https('play.google.com',
+                                                        '/store/account/subscriptions')))),
                                     ],
                                     if (offers) ...[
                                       const SizedBox(height: 10),
-                                      Text('Escolha seu plano',
+                                      Text(
+                                          store.checkingPurchase
+                                              ? 'Planos do Plus'
+                                              : 'Escolha seu plano',
+                                          textAlign: TextAlign.center,
                                           style: _display(c.onSurface, 22)),
                                       const SizedBox(height: 4),
                                       Text(
-                                          'Mesmo acesso ao Plus em todas as opções.',
+                                          store.checkingPurchase
+                                              ? 'Novas compras ficam pausadas até a verificação do pedido.'
+                                              : 'Mesmo acesso ao Plus em todas as opções.',
+                                          textAlign: TextAlign.center,
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
                                                   color: c.onSurfaceVariant)),
@@ -372,27 +405,88 @@ class _PremiumPageState extends State<PremiumPage> {
                                     if (store.configured && !store.demo) ...[
                                       const Divider(height: 32),
                                       if (store.connected) ...[
-                                        Text(store.email ?? 'Conta Centavento',
-                                            style: theme.textTheme.titleSmall),
-                                        Wrap(spacing: 8, children: [
-                                          OutlinedButton(
-                                              onPressed: store.busy
-                                                  ? null
-                                                  : store.refresh,
-                                              child: Text(store.billing
-                                                  ? 'Restaurar compras'
-                                                  : 'Atualizar plano')),
-                                          TextButton(
-                                              onPressed: store.busy
-                                                  ? null
-                                                  : () => store.disconnect(),
-                                              child: const Text('Sair')),
-                                          TextButton(
-                                              onPressed:
-                                                  store.busy ? null : _delete,
-                                              child:
-                                                  const Text('Excluir conta')),
-                                        ]),
+                                        Container(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                16, 18, 16, 8),
+                                            decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(24),
+                                                color: c.surfaceContainerLow,
+                                                border: Border.all(
+                                                    color: c.outlineVariant
+                                                        .withOpacity(.65))),
+                                            child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  Icon(
+                                                      Icons
+                                                          .account_circle_outlined,
+                                                      size: 30,
+                                                      color: c.primary),
+                                                  const SizedBox(height: 6),
+                                                  Text(
+                                                      store.email ??
+                                                          'Conta Centavento',
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: theme.textTheme
+                                                          .titleSmall),
+                                                  const SizedBox(height: 14),
+                                                  _PlanButton(
+                                                      label: store.billing
+                                                          ? 'Restaurar compras'
+                                                          : 'Atualizar plano',
+                                                      icon:
+                                                          Icons.restore_rounded,
+                                                      onPressed: store.busy
+                                                          ? null
+                                                          : store.recheck),
+                                                  const SizedBox(height: 6),
+                                                  Wrap(
+                                                      alignment:
+                                                          WrapAlignment.center,
+                                                      crossAxisAlignment:
+                                                          WrapCrossAlignment
+                                                              .center,
+                                                      spacing: 8,
+                                                      children: [
+                                                        TextButton.icon(
+                                                            onPressed: store
+                                                                    .busy
+                                                                ? null
+                                                                : () => store
+                                                                    .disconnect(),
+                                                            icon: const Icon(
+                                                                Icons
+                                                                    .logout_rounded,
+                                                                size: 18),
+                                                            label: const Text(
+                                                                'Sair',
+                                                                textAlign:
+                                                                    TextAlign
+                                                                        .center)),
+                                                        TextButton.icon(
+                                                            onPressed:
+                                                                store.busy
+                                                                    ? null
+                                                                    : _delete,
+                                                            style: TextButton
+                                                                .styleFrom(
+                                                                    foregroundColor: c
+                                                                        .error),
+                                                            icon: const Icon(
+                                                                Icons
+                                                                    .delete_outline_rounded,
+                                                                size: 18),
+                                                            label: const Text(
+                                                                'Excluir conta',
+                                                                textAlign:
+                                                                    TextAlign
+                                                                        .center)),
+                                                      ]),
+                                                ])),
+                                        const SizedBox(height: 12),
                                       ],
                                       const Text(
                                           'A mesma conta libera o Plus em dispositivos compatíveis. A conexão não sincroniza o extrato.'),
@@ -405,6 +499,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                                 color: c.onSurfaceVariant)),
                                     const SizedBox(height: 12),
                                     Text(centaventoDeveloper,
+                                        textAlign: TextAlign.center,
                                         style: theme.textTheme.labelMedium
                                             ?.copyWith(
                                                 color: c.onSurfaceVariant))
@@ -696,6 +791,83 @@ class _OrbitPainter extends CustomPainter {
       old.diameter != diameter;
 }
 
+// Equal insets keep the text optically centered even with a trailing icon.
+class _PlanButton extends StatelessWidget {
+  const _PlanButton(
+      {required this.label,
+      required this.icon,
+      required this.onPressed,
+      this.primary = false,
+      this.featured = false});
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool primary, featured;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final foreground = featured
+        ? _mint
+        : primary
+            ? c.onPrimaryContainer
+            : c.primary;
+    final background = featured
+        ? _ink
+        : primary
+            ? c.primaryContainer
+            : c.primary.withOpacity(.055);
+    final disabled = featured ? _ink.withOpacity(.7) : c.onSurfaceVariant;
+    return SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            elevation: 0,
+            backgroundColor: background,
+            foregroundColor: foreground,
+            disabledForegroundColor: disabled,
+            disabledBackgroundColor:
+                (featured ? _ink : c.onSurface).withOpacity(.08),
+            minimumSize: const Size(48, 54),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+            side:
+                primary ? null : BorderSide(color: c.primary.withOpacity(.25)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+          onPressed: onPressed,
+          child: LayoutBuilder(builder: (ctx, box) {
+            final mark = box.maxWidth >= 230 &&
+                MediaQuery.textScalerOf(ctx).scale(15) <= 20;
+            return Stack(alignment: Alignment.center, children: [
+              Padding(
+                  padding: EdgeInsets.symmetric(horizontal: mark ? 36 : 4),
+                  child: SizedBox(
+                      width: double.infinity,
+                      child: Text(label,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontFamily: 'DMSans',
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              height: 1.22,
+                              letterSpacing: -.22)))),
+              if (mark)
+                Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: DecoratedBox(
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: (onPressed == null ? disabled : foreground)
+                                .withOpacity(featured ? .16 : .09)),
+                        child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: Icon(icon, size: 19)))),
+            ]);
+          }),
+        ));
+  }
+}
+
 class _Offer extends StatelessWidget {
   const _Offer(this.store, this.product, {required this.saving});
   final int? saving;
@@ -707,6 +879,9 @@ class _Offer extends StatelessWidget {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          actionsAlignment: MainAxisAlignment.center,
+          actionsOverflowAlignment: OverflowBarAlignment.center,
+          actionsOverflowButtonSpacing: 8,
           scrollable: true,
           title: const Text('Compra de teste'),
           content: const Text(
@@ -866,37 +1041,18 @@ class _Offer extends StatelessWidget {
                               Text('Em relação a 12 mensalidades.',
                                   style: theme.textTheme.bodySmall
                                       ?.copyWith(color: secondary)),
-                            if (!store.canSimulate) ...[
+                            if (!store.checkingPurchase &&
+                                !store.canSimulate) ...[
                               const SizedBox(height: 12),
-                              FilledButton(
-                                  style: FilledButton.styleFrom(
-                                      backgroundColor:
-                                          annual ? _ink : c.primaryContainer,
-                                      foregroundColor:
-                                          annual ? _mint : c.onPrimaryContainer,
-                                      disabledForegroundColor: secondary,
-                                      disabledBackgroundColor:
-                                          fg.withOpacity(.08),
-                                      minimumSize: const Size(48, 48),
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 11, horizontal: 14),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(15))),
-                                  onPressed: canOrder
-                                      ? () => _checkout(context, price)
-                                      : null,
-                                  child: Row(children: [
-                                    Expanded(
-                                        child: Text(action,
-                                            style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.bold))),
-                                    const SizedBox(width: 6),
-                                    const Icon(Icons.arrow_forward_rounded,
-                                        size: 20)
-                                  ])),
+                              _PlanButton(
+                                label: action,
+                                icon: Icons.arrow_forward_rounded,
+                                primary: true,
+                                featured: annual,
+                                onPressed: canOrder
+                                    ? () => _checkout(context, price)
+                                    : null,
+                              ),
                             ],
                           ] else
                             Text(
@@ -904,9 +1060,11 @@ class _Offer extends StatelessWidget {
                                     ? label
                                     : store.busy
                                         ? 'Consultando o Google Play…'
-                                        : store.pending
-                                            ? 'Aguardando confirmação do pagamento'
-                                            : 'Indisponível no Google Play no momento.',
+                                        : store.checkingPurchase
+                                            ? 'Verifique o pedido antes de comprar.'
+                                            : store.verified
+                                                ? 'Preço não informado pelo Google Play.'
+                                                : 'Atualize os planos para consultar o preço.',
                                 style: theme.textTheme.bodyMedium
                                     ?.copyWith(color: secondary)),
                         ])))));

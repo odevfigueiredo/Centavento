@@ -64,7 +64,34 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       _rerun = false,
       driveGranted = false;
   Map<String, String> prices = {};
-  Timer? _refresh, _expiry;
+  Timer? _refresh, _expiry, _retry;
+  static const _delays = [3, 8, 20, 45, 60];
+  int _attempt = 0;
+  bool _awaitingReceipt = false, _retryNeeded = false;
+  String? _receiptStatus;
+  bool get checkingPurchase =>
+      pending || _awaitingReceipt || _waiting || _receiptStatus != null;
+  bool get canRecheck =>
+      billing &&
+      connected &&
+      !demo &&
+      plan == Plan.free &&
+      (checkingPurchase || !verified || prices.length < products.length);
+
+  Future<void> recheck() async {
+    if (busy || !connected) return;
+    _waiting = false;
+    _attempt = 0;
+    await refresh();
+  }
+
+  void _clearChecks() {
+    _retry?.cancel();
+    _attempt = 0;
+    _awaitingReceipt = _retryNeeded = false;
+    _receiptStatus = null;
+  }
+
   int _generation = 0;
   bool get canSimulate => isPlanPreview && edition && !configured;
   bool get connected => _session != null;
@@ -93,8 +120,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       !demo &&
       verified &&
       !busy &&
-      !_waiting &&
-      !pending &&
+      !checkingPurchase &&
       plan == Plan.free &&
       products.contains(id) &&
       prices.containsKey(id);
@@ -132,6 +158,9 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       channel.setMethodCallHandler((call) async {
         if (call.method == 'changed') {
           _waiting = false;
+          // The Play activity may resume before the new purchase is queryable.
+          _awaitingReceipt = call.arguments == 0 || call.arguments == 7;
+          _attempt = 0;
           await refresh();
         }
       });
@@ -157,6 +186,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _reset() {
+    _clearChecks();
     _generation++;
     _session = _account = email = null;
     prices = {};
@@ -170,6 +200,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> disconnect({bool delete = false}) async {
     if (busy) return;
+    _retry?.cancel();
     busy = true;
     notifyListeners();
     try {
@@ -306,6 +337,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         (connected && _account != user['account']))
       throw StateError('Confirme a mesma conta.');
     if (connected) await _post('/logout', {});
+    _clearChecks();
     _generation++;
     _session = user['session'];
     email = user['email'];
@@ -370,7 +402,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _sync() async {
     verified = false;
-    prices = {};
+    _retryNeeded = false;
     final rows = <Map<String, String>>[];
     pending = false;
     var playAvailable = true;
@@ -388,6 +420,8 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         playAvailable = false;
       }
     }
+    if (rows.isNotEmpty) _awaitingReceipt = true;
+    _retryNeeded = pending || _awaitingReceipt || !playAvailable;
     final response = await _post('/verify', rows);
     if (response['account'] != _account ||
         (response['demo'] == true) != demo ||
@@ -399,9 +433,30 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     final granted = response['plus'] == true && remaining > 0;
     _plan = granted ? Plan.plus : Plan.free;
     subscribed = !demo && granted && response['subscription'] == true;
+    final status = response['purchaseStatus'];
+    // Only a server response for every receipt can retire stale Play entries.
+    final expired = rows.isNotEmpty && status == 'expired';
+    if (granted ||
+        expired ||
+        rows.isNotEmpty ||
+        pending ||
+        _attempt >= _delays.length) {
+      _awaitingReceipt = false;
+    }
+    _receiptStatus = !granted && !expired && rows.isNotEmpty
+        ? (status is String ? status : 'unconfirmed')
+        : null;
     // A free response from a login-only server must never enable checkout.
     final acceptsOrders = !billing || response['billing'] == true;
-    verified = acceptsOrders && playAvailable && (rows.isEmpty || granted);
+    verified = acceptsOrders &&
+        playAvailable &&
+        (granted || (!checkingPurchase && (rows.isEmpty || expired)));
+    if (granted || !playAvailable || !acceptsOrders) prices = {};
+    _retryNeeded = !granted &&
+        (pending ||
+            _awaitingReceipt ||
+            _receiptStatus == 'unconfirmed' ||
+            !playAvailable);
     _expiry?.cancel();
     if (granted) {
       _expiry = Timer(Duration(seconds: min(remaining, 86400)), () {
@@ -422,26 +477,51 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
           'Plus para demonstração. Use somente dados fictícios. Os lançamentos ficam neste aparelho.';
       return;
     }
-    message = pending
-        ? 'Pagamento pendente. Aguarde a confirmação da loja.'
-        : !playAvailable && !granted
-            ? 'Google Play indisponível. Abra a loja e tente restaurar as compras.'
-            : !verified && !granted
-                ? 'A loja não confirmou a compra para esta conta. Confira a conta Google.'
-                : granted
-                    ? 'Plus confirmado.'
-                    : 'Conta conectada ao plano Grátis.';
+    message = switch ((granted, pending, playAvailable, _receiptStatus)) {
+      (true, _, _, _) => response['licenseTest'] == true
+          ? 'Plus de teste ativo. O acesso é temporário e não há cobrança real.'
+          : 'Plus confirmado.',
+      (_, true, _, _) =>
+        'Pagamento pendente no Google Play. Aguarde sem comprar de novo.',
+      (_, _, false, _) =>
+        'Google Play indisponível. Abra a loja e tente restaurar as compras.',
+      (_, _, _, 'account') =>
+        'A compra está vinculada a outra conta do Centavento. Entre com a conta usada na compra.',
+      (_, _, _, 'test') =>
+        'O Google Play informou uma compra de teste. Restaure na versão interna com a conta de teste.',
+      (_, _, _, 'live') =>
+        'Compra real encontrada. Restaure na versão comercial com a conta usada na compra.',
+      (_, _, _, 'paused') =>
+        'Confira a assinatura pausada ou suspensa no Google Play antes de comprar.',
+      _ when checkingPurchase =>
+        'Aguardando a confirmação da compra. Não compre novamente. Você pode verificar o pedido abaixo.',
+      _ when expired =>
+        'A assinatura anterior terminou. Não há acesso ativo por esse pedido.',
+      _ => 'Conta conectada ao plano Grátis.',
+    };
     if (billing && !acceptsOrders) {
       prices = {};
-      if (!granted)
+      if (!granted && !checkingPurchase)
         message =
             'Compras temporariamente indisponíveis. Tente novamente mais tarde.';
-    } else if (billing && playAvailable && !granted && verified && !pending) {
-      final catalog = (await _native<Map>('catalog'))!.cast<String, String>();
-      prices = {
-        for (final id in products)
-          if (catalog[id]?.trim().isNotEmpty == true) id: catalog[id]!
-      };
+    } else if (billing && playAvailable && !granted) {
+      // Prices are informational. Only canBuy and a fresh check enable checkout.
+      try {
+        final catalog = (await _native<Map>('catalog'))!.cast<String, String>();
+        prices = {
+          for (final id in products)
+            if (catalog[id]?.trim().isNotEmpty == true) id: catalog[id]!
+        };
+        if (prices.isEmpty && !checkingPurchase) {
+          message = 'O Google Play não retornou preços. Atualize os planos.';
+          _retryNeeded = true;
+        }
+      } catch (_) {
+        verified = false;
+        _retryNeeded = true;
+        if (!checkingPurchase)
+          message = 'Não foi possível atualizar os preços do Google Play.';
+      }
     }
   }
 
@@ -457,8 +537,10 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       await _sync();
     } catch (_) {
       verified = false;
-      message =
-          'Não foi possível atualizar o plano. Confira a conta e a conexão.';
+      _retryNeeded = connected;
+      message = checkingPurchase
+          ? 'O pedido ainda não foi confirmado. Verifique a conexão e consulte a compra novamente sem pagar outra vez.'
+          : 'Não foi possível atualizar o plano. Confira a conta e a conexão.';
     } finally {
       _finish();
     }
@@ -490,6 +572,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       await _sync();
+      if (checkingPurchase || plan == Plan.plus) return;
       if (!verified || pending || plan != Plan.free || prices[key] != price) {
         message = 'Confira o plano e o preço atualizado antes de comprar.';
         return;
@@ -509,7 +592,10 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         message = status == 1
             ? 'Compra cancelada.'
             : 'Confira a compra no Google Play.';
-        if (status == 7) _rerun = true;
+        if (status == 7) {
+          _awaitingReceipt = true;
+          _rerun = true;
+        }
       }
     } catch (_) {
       verified = _waiting = false;
@@ -522,9 +608,14 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   void _finish() {
     busy = false;
     _refresh?.cancel();
-    if (connected)
+    _retry?.cancel();
+    if (connected && _retryNeeded && _attempt < _delays.length) {
+      _retry = Timer(Duration(seconds: _delays[_attempt++]), refresh);
+    } else if (connected) {
+      if (!_retryNeeded) _attempt = 0;
       _refresh =
           Timer(Duration(minutes: pending || !verified ? 5 : 360), refresh);
+    }
     notifyListeners();
     if (_rerun) {
       _rerun = false;
@@ -534,6 +625,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _retry?.cancel();
     _expiry?.cancel();
     _refresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);

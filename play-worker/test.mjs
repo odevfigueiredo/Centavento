@@ -397,6 +397,57 @@ describe('vendas sem acesso à rede',()=>{
     assert.equal(subAcks,0);
     assert.equal(await count('receipts'),0);
   });
+  test('Alpha confirma testes Google da mesma conta por até cinco minutos, sem persistir',async()=>{
+    await mf.dispose();
+    await initialize('production',{PLAY_LICENSE_SANDBOX:'true'});
+    assert.deepEqual(await (await get('/health')).json(),
+      {package:pkg,status:'ok',billing:true,testPurchases:false,licenseSandbox:true});
+    const s=await login();
+    simulatedSub=structuredClone(subscribed);
+    simulatedSub.acknowledgementState='ACKNOWLEDGEMENT_STATE_PENDING';
+    simulatedSub.externalAccountIdentifiers.obfuscatedExternalAccountId='another';
+    assert.equal((await loadAccount(s,order)).purchaseStatus,'account');
+    simulatedSub.externalAccountIdentifiers.obfuscatedExternalAccountId=uid;
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_PENDING';
+    assert.equal((await loadAccount(s,order)).plus,false);
+    assert.equal(subAcks,0);
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_ACTIVE';
+    const grant=await loadAccount(s,order);
+    assert.ok(grant.plus && grant.subscription && grant.licenseTest);
+    assert.ok(grant.until>now() && grant.until<=now()+300);
+    assert.equal(subAcks,1);
+    assert.equal((await loadAccount(s)).plus,false);
+    simulatedSub.lineItems[0].offerDetails.basePlanId='anual';
+    const end=now()+92;
+    simulatedSub.lineItems[0].expiryTime=new Date(end*1000).toISOString();
+    assert.equal((await loadAccount(s,order)).until,end);
+    assert.equal(subAcks,1);
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_EXPIRED';
+    const expired=await loadAccount(s,order);
+    assert.ok(expired.billing && !expired.plus && expired.purchaseStatus==='expired');
+    assert.equal(await count('receipts'),0);
+  });
+  test('Alpha separa teste vitalício de vendas e não confunde um recibo inválido com expiração',async()=>{
+    await mf.dispose();
+    await initialize('production',{PLAY_LICENSE_SANDBOX:'true'});
+    const s=await login(),life=[{id:lifetime,token:'mock-receipt'}];
+    const before=acks;
+    const simulated=await loadAccount(s,life);
+    assert.ok(simulated.plus && simulated.licenseTest && !simulated.subscription);
+    assert.ok(simulated.until<=now()+300 && simulated.until>now());
+    assert.equal(acks,before+1);
+    assert.equal(await count('receipts'),0);
+    simulatedSub=structuredClone(subscribed);
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_EXPIRED';
+    refund=true;
+    const mixed=await loadAccount(s,[...life,...order]);
+    assert.ok(!mixed.plus && mixed.purchaseStatus==='unconfirmed');
+    refund=false;
+    const real=await activatePlan('mensal');
+    const active=await loadAccount(real,life);
+    assert.ok(active.plus && !active.licenseTest && active.subscription && active.until>now()+300);
+    assert.equal(await count('receipts'),1);
+  });
   test('modo produção emulado recusa recibo de teste e convite mesmo com configuração indevida',async()=>{
     const health=await (await get('/health')).json();
     assert.deepEqual(health,{package:pkg,status:'ok',billing:true,testPurchases:false});

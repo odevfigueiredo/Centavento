@@ -18,6 +18,12 @@ Use Node.js 24 e npm. Em play-worker, rode `npm ci --ignore-scripts` e `npm test
 
 ## Separação de ambientes
 
+Nos testes fechados, uma conta de teste de licença do Play pode receber cartões de teste mesmo que o aplicativo seja da faixa com vendas. A opção `PLAY_LICENSE_SANDBOX` começa desativada. Com valor `true` no ambiente de vendas, o servidor também reconhece os recibos que a API do Google identifica como testes. A conta, o produto, o estado do pagamento e a validade precisam passar pelas mesmas verificações de uma compra. A informação de teste nunca vem do cliente.
+
+O acesso de teste no Alpha vale por até cinco minutos a cada validação e respeita o vencimento da assinatura. O aparelho precisa reapresentar o recibo válido para renovar o acesso. O servidor de vendas não registra esses testes no banco de compras. O acesso comercial válido tem prioridade. Em `/health`, `licenseSandbox` indica essa opção e `testPurchases` identifica o servidor exclusivo para testes internos.
+
+Antes de atualizar um banco antigo, confira `PRAGMA table_info(receipts)` e `PRAGMA index_list(receipts)`. Se a coluna `retry_at` e o índice `receipt_due` já existirem, não repita o SQL da migração 0002 manualmente.
+
 O código de login é de uso único, vinculado ao dispositivo que iniciou a conexão e válido por três minutos. A sessão dura até 30 dias. A rotina periódica remove códigos e sessões expirados. Para uma assinatura vencida no banco, ela consulta a Play antes de remover o vínculo. A exclusão da conta remove sessões, códigos e recibos no banco ativo. A exclusão de uma conta não cancela a assinatura na loja nem apaga arquivos guardados pelo usuário no Drive.
 
 Para produção use outro Worker, outro banco, outros segredos e cliente OAuth publicado. Revise os limites e custos de [Workers](https://developers.cloudflare.com/workers/platform/pricing/) e [D1](https://developers.cloudflare.com/d1/platform/pricing/), a retenção de backups, política pública e termos dos SDKs. Com STAGE igual a production, /health deve informar testPurchases falso. Gere uma nova versão do aplicativo com endereço próprio, sem a opção LicenseTest. Nunca promova este servidor interno alterando seu modo no mesmo banco.
