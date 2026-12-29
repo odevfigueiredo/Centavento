@@ -107,6 +107,36 @@ void main() {
     });
   }
 
+  test('Drive reconnect binds the consent to the active account', () async {
+    final attempts = <Map>[];
+    final client = PlayAccess(
+        edition: true,
+        endpoint: 'https://unit.invalid/verify',
+        client: MockClient((r) async {
+          expect(r.url.path, '/session');
+          attempts.add(jsonDecode(r.body) as Map);
+          if (attempts.length == 2) return http.Response('{}', 403);
+          return http.Response(
+              jsonEncode({
+                'account': 'primary',
+                'email': email,
+                'session': 'initial',
+                'drive': false,
+              }),
+              200);
+        }));
+    addTearDown(client.dispose);
+    await client.redeem('first', 'verifier');
+    expect(attempts.first.containsKey('expectedAccount'), isFalse);
+    await expectLater(
+        client.redeem('second', 'verifier', drive: true), throwsStateError);
+    expect(attempts.last['expectedAccount'], 'primary');
+    expect(attempts.last['requireDrive'], isTrue);
+    expect(client.connected, isTrue);
+    expect(client.email, email);
+    expect(client.driveGranted, isFalse);
+  });
+
   test('connection is saved only after a successful Drive API check', () async {
     await http.runWithClient(
         () =>

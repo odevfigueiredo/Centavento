@@ -1,4 +1,4 @@
-import {test, before, after} from 'node:test';
+import {test, before, after, describe, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Miniflare,Response,convertV4MiniflareOptions} from 'miniflare';
@@ -9,6 +9,7 @@ import {digest,nonce,now} from './src/security.mjs';
 
 const origin='https://internal.example.org', email='tester@example.org';
 const scope='https://www.googleapis.com/auth/drive.appdata';
+const demoCode=nonce();
 const uid=await digest('centavento:123');
 const plans={packageName:pkg,productId:subscription,basePlans:['mensal','anual'].map((basePlanId,i)=>({
   basePlanId,state:'ACTIVE',autoRenewingBasePlanType:{billingPeriodDuration:i?'P1Y':'P1M'},
@@ -70,14 +71,17 @@ test('recusa compra pendente, estornada, consumida ou de opção diferente',asyn
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const json=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const key={...publicKey.export({format:'jwk'}),kid:'demo',alg:'RS256',use:'sig'};
+const reviewEmail='cvreviewtest@gmail.com'; // synthetic, intercepted requests only
+let reviewLogin=false;
 let nextNonce,wrongEmail=false,invalid=false,refund=false,acks=0,mf,db,offline=true;
+let simulatedSub,subAcks=0,subOffline=false,simulatedLife=structuredClone(paid);
 async function stub(req){
   const url=new URL(req.url);
   if (url.href==='https://www.googleapis.com/oauth2/v3/certs') return Response.json({keys:[key]});
   if (url.href==='https://oauth2.googleapis.com/token') {
     const grant=new URLSearchParams(await req.text());
     if(grant.get('grant_type')==='authorization_code') {
-      const content=json({alg:'RS256',kid:'demo'})+'.'+json({sub:'123',aud:'client',email:wrongEmail?'other@example.org':email,
+      const content=json({alg:'RS256',kid:'demo'})+'.'+json({sub:reviewLogin?'456':'123',aud:'client',email:wrongEmail?'other@example.org':reviewLogin?reviewEmail:email,
         nonce:nextNonce,email_verified:true,exp:now()+3600,iat:now(),iss:'https://accounts.google.com'});
       return Response.json({id_token:content+'.'+sign('sha256',Buffer.from(content+(invalid?'x':'')),privateKey).toString('base64url'),
         access_token:'google',scope,refresh_token:'private-refresh'});
@@ -95,33 +99,51 @@ async function stub(req){
   const path=req.url.slice(base.length);
   if (path==='subscriptions/'+subscription) return offline?new Response(null,{status:403}):Response.json(plans);
   if (path==='oneTimeProducts/'+lifetime) return Response.json(permanent);
-  if (path==='purchases/productsv2/tokens/mock-receipt') return refund ? new Response(null,{status:410}) : Response.json(paid);
+  if (path==='purchases/subscriptionsv2/tokens/synthetic-sub') {
+    if (subOffline) return new Response(null,{status:503});
+    return Response.json(simulatedSub);
+  }
+  if (path==='purchases/subscriptions/'+subscription+'/tokens/synthetic-sub:acknowledge' && req.method==='POST') {
+    subAcks++;
+    simulatedSub.acknowledgementState='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+    return new Response(null,{status:204});
+  }
+  if (path==='purchases/productsv2/tokens/mock-receipt') return refund ? new Response(null,{status:410}) : Response.json(simulatedLife);
   if (path==='purchases/products/'+lifetime+'/tokens/mock-receipt:acknowledge' && req.method==='POST') {
-    acks++;return new Response(null,{status:204});
+    acks++;
+    simulatedLife.acknowledgementState='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+    return new Response(null,{status:204});
   }
   return new Response(null,{status:404});
 }
 
-before(async()=>{
+async function initialize(stage,overrides={}){
   const dir=fileURLToPath(new URL('.',import.meta.url));
   mf=new Miniflare(convertV4MiniflareOptions({
     name:"centavento-interno",modulesRoot:dir,modules:['index','play','auth','security'].map(f=>({type:'ESModule',path:dir+'src/'+f+'.mjs'})),
     compatibilityDate:'2026-04-01',outboundService:stub,d1Databases:['DB'],
     ratelimits:{LIMITER:{namespace_id:'8271',simple:{limit:60,period:60}}},
-    bindings:{STAGE:'internal',TEST_EMAIL:email,PUBLIC_URL:origin,ENABLE_BILLING:'true',STORAGE_KEY:nonce(),
+    bindings:{DEMO_CODE_SHA256:await digest(demoCode),STAGE:stage,TEST_EMAIL:email,REVIEW_EMAIL_SHA256:await digest(reviewEmail),PUBLIC_URL:origin,ENABLE_BILLING:'true',STORAGE_KEY:nonce(),
       GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'local',WEB_ORIGIN:'https://portal.example.org',
       PLAY_CREDENTIALS:JSON.stringify({private_key:privateKey.export({format:'pem',type:'pkcs8'}),
-        private_key_id:'demo',client_email:'centavento-play@figueiredomotion-centavento.iam.gserviceaccount.com'})}
+        private_key_id:'demo',client_email:'centavento-play@figueiredomotion-centavento.iam.gserviceaccount.com'}),...overrides}
   }));
   db=await mf.getD1Database('DB');
-  for(const sql of readFileSync(dir+'migrations/0001_inicial.sql','utf8').split(';')) if(sql.trim()) await db.prepare(sql).run();
-});
+  for(const name of ['0001_inicial.sql','0002_renovacao.sql']) {
+    for(const sql of readFileSync(dir+'migrations/'+name,'utf8').split(';')) if(sql.trim()) await db.prepare(sql).run();
+  }
+}
+before(()=>initialize('internal'));
 after(async()=>{await mf?.dispose();});
-const get=(path,opts={})=>mf.dispatchFetch(origin+path,{redirect:'manual',...opts});
+// Independent fixture traffic for the multi-session review scenario.
+// Keep the real per-IP limit in Miniflare, including all other tests.
+let reviewScenario=false;
+const get=(path,opts={})=>mf.dispatchFetch(origin+path,{redirect:'manual',...opts,
+  headers:{...opts.headers,...(reviewScenario?{'CF-Connecting-IP':'192.0.2.66'}:{})}});
 const post=(path,data,token,headers={})=>get(path,{method:'POST',headers:{'Content-Type':'application/json',
   ...(token?{Authorization:'Bearer '+token}:{}),...headers},body:JSON.stringify(data)});
 const count=async table=>(await db.prepare('SELECT COUNT(*) AS n FROM '+table).first()).n;
-async function login(drive=false){
+async function login(drive=false, requirements={},mustReject=false){
   const verifier=nonce()+'=';
   const initial=await get('/login?challenge='+await digest(verifier)+(drive?'&drive=1':''));
   assert.equal(initial.status,302);
@@ -136,10 +158,17 @@ async function login(drive=false){
   assert.equal(result.status,200);
   const code=(await result.text()).match(/<code>([^<]+)<\/code>/)[1];
   assert.equal((await post('/session',{code,verifier:nonce()})).status,403);
-  const responses=await Promise.all([post('/session',{code,verifier}),post('/session',{code,verifier})]);
+  if (mustReject) {
+    const n=await count('sessions');
+    assert.equal((await post('/session',{code,verifier,...requirements})).status,403);
+    assert.equal((await post('/session',{code,verifier})).status,403);
+    assert.equal(await count('sessions'),n);
+    return;
+  }
+  const responses=await Promise.all([post('/session',{code,verifier,...requirements}),post('/session',{code,verifier,...requirements})]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,403]);
   const user=await responses.find(r=>r.status===200).json();
-  assert.equal(user.account,uid);assert.equal(user.email,email);assert.equal(user.drive,drive);
+  assert.equal(user.account,reviewLogin?await digest('centavento:456'):uid);assert.equal(user.email,reviewLogin?reviewEmail:email);assert.equal(user.drive,drive);
   return user.session;
 }
 
@@ -192,4 +221,270 @@ test('vitalício, confirmação, restauração em outro dispositivo, estorno e e
   assert.equal((await post('/delete-account',{},token)).status,200);
   assert.equal((await post('/verify',[],second)).status,401);
   for(const name of ['logins','sessions','receipts']) assert.equal(await count(name),0);
+});
+
+
+test('segredo interno de revisão não libera o acesso de produção',async()=>{
+  const {reviewAccount}=await import('./src/auth.mjs');
+  const config={STAGE:'internal',TEST_EMAIL:email,REVIEW_EMAIL_SHA256:await digest(reviewEmail)};
+  assert.equal(await reviewAccount(config,reviewEmail.toUpperCase()),true);
+  assert.equal(await reviewAccount(config,'other@example.org'),false);
+  assert.equal(await reviewAccount({...config,STAGE:'production'},reviewEmail),false);
+  assert.equal(await reviewAccount({...config,REVIEW_EMAIL_SHA256:undefined},reviewEmail),false);
+  assert.equal(await reviewAccount({...config,TEST_EMAIL:'c.vreviewtest+main@googlemail.com'},reviewEmail),false);
+});
+test('acesso de revisão em produção é exclusivo, revogável e recusa a conta da marca',async()=>{
+  const {reviewAccount}=await import('./src/auth.mjs');
+  const config={STAGE:'production',PRODUCTION_REVIEW_EMAIL_SHA256:await digest(reviewEmail)};
+  assert.equal(await reviewAccount(config,reviewEmail),true);
+  assert.equal(await reviewAccount(config,'someoneelse@gmail.com'),false);
+  assert.equal(await reviewAccount({...config,STAGE:'internal',TEST_EMAIL:email},reviewEmail),false);
+  assert.equal(await reviewAccount({...config,STAGE:'unknown'},reviewEmail),false);
+  const brand='figueiredo.motion@gmail.com';
+  assert.equal(await reviewAccount({...config,PRODUCTION_REVIEW_EMAIL_SHA256:await digest(brand)},brand),false);
+  delete config.PRODUCTION_REVIEW_EMAIL_SHA256;
+  assert.equal(await reviewAccount(config,reviewEmail),false);
+});
+test('revisão permite Plus e Drive, sem cobrar, sem salvar pedidos, com saída e reentrada',async()=>{
+  const prior=acks;
+  try {
+    reviewScenario=true;
+    reviewLogin=true;
+    const first=await login(false);
+    const read=async token=>(await post('/verify',[],token)).json();
+    const result=await read(first);
+    assert.equal(result.account,await digest('centavento:456'));
+    assert.equal(result.plus,true);
+    assert.equal(result.billing,false);
+    assert.equal(result.subscription,false);
+    assert.ok(result.until>now() && result.until<=now()+21600);
+    assert.equal((await post('/verify',[{id:lifetime,token:'mock-receipt'}],first)).status,400);
+    assert.equal(acks,prior);
+    assert.equal(await count('receipts'),0);
+    assert.equal((await post('/drive',{},first)).status,403);
+    const reconnect={expectedAccount:result.account,requireDrive:true};
+    await login(true,{...reconnect,expectedAccount:uid},true);
+    await login(false,reconnect,true);
+    assert.equal((await read(first)).plus,true);
+    const linked=await login(true,reconnect);
+    assert.equal((await post('/logout',{},first)).status,200);
+    assert.equal((await post('/verify',[],first)).status,401);
+    assert.equal((await read(linked)).plus,true);
+    assert.equal((await (await post('/drive',{},linked)).json()).access,'drive-temporary');
+    assert.equal((await post('/disconnect-drive',{},linked)).status,200);
+    assert.equal((await post('/drive',{},linked)).status,403);
+    assert.equal((await post('/delete-account',{},linked)).status,200);
+    assert.equal((await post('/verify',[],linked)).status,401);
+    reviewLogin=false;
+    const normal=await login();
+    assert.equal((await read(normal)).plus,false);
+    assert.equal((await post('/logout',{},normal)).status,200);
+  } finally { reviewLogin=false;reviewScenario=false; }
+});
+
+test('demonstração isolada, sem OAuth, Drive, recibos ou checkout',async()=>{
+  assert.equal((await post('/demo',{code:nonce()})).status,403);
+  assert.equal((await post('/demo',{code:demoCode},null,{Origin:'https://portal.example.org'})).status,403);
+  const enter=async()=>{
+    const res=await post('/demo',{code:demoCode});
+    assert.equal(res.status,200);
+    const data=await res.json();
+    assert.equal(data.demo,true);
+    assert.equal(data.drive,false);
+    assert.notEqual(data.account,uid);
+    return data;
+  };
+  const a=await enter(),b=await enter(),before=acks;
+  assert.notEqual(a.account,b.account);
+  const state=await (await post('/verify',[],a.session)).json();
+  assert.equal(state.plus,true);
+  assert.equal(state.demo,true);
+  assert.equal(state.billing,false);
+  assert.ok(state.until>now() && state.until<=now()+86400);
+  assert.equal((await post('/verify',[{id:lifetime,token:'mock-receipt'}],a.session)).status,400);
+  assert.equal(acks,before);
+  assert.equal(await count('receipts'),0);
+  assert.equal((await post('/drive',{},a.session)).status,403);
+  assert.equal((await post('/disconnect-drive',{},a.session)).status,403);
+  assert.equal((await post('/delete-account',{},a.session)).status,200);
+  assert.equal((await post('/verify',[],a.session)).status,401);
+  assert.equal((await post('/verify',[],b.session)).status,200);
+  await post('/logout',{},b.session);
+  assert.equal(await count('sessions'),0);
+});
+test('código de demonstração inativo por padrão e fora de teste interno',async()=>{
+  const {demoSession}=await import('./src/auth.mjs');
+  for (const env of [{STAGE:'internal'},{STAGE:'production',DEMO_CODE_SHA256:await digest(demoCode)}]) {
+    await assert.rejects(demoSession(env,{code:demoCode}),e=>e.status===404);
+  }
+});
+
+test('lista opcional de testadores não admite contatos não selecionados',async()=>{
+  const {testAccountAllowed}=await import('./src/auth.mjs');
+  const env={STAGE:'internal',TEST_EMAIL:email};
+  assert.equal(await testAccountAllowed(env,'new@example.org'),false);
+  env.TESTER_EMAIL_HASHES=await digest('new@example.org');
+  assert.equal(await testAccountAllowed(env,'NEW@example.org'),true);
+  assert.equal(await testAccountAllowed(env,email),true);
+  assert.equal(await testAccountAllowed(env,'any@example.org'),false);
+  delete env.TESTER_EMAIL_HASHES;
+  assert.equal(await testAccountAllowed(env,'new@example.org'),false);
+});
+
+// Separate local database, generated keys and intercepted Google APIs only.
+const order=[{id:subscription,token:'synthetic-sub'}];
+const loadAccount=async(session,posts=[])=>{
+  const reply=await post('/verify',posts,session);
+  assert.equal(reply.status,200);
+  return reply.json();
+};
+const expireCachedPeriod=()=>db.prepare('UPDATE receipts SET until=1,retry_at=0').run();
+const cleanup=async()=>{
+  const result=await (await mf.getWorker()).scheduled({cron:'7,22,37,52 * * * *'});
+  assert.equal(result.outcome,'ok');
+};
+async function activatePlan(plan) {
+  simulatedSub=structuredClone(subscribed);
+  delete simulatedSub.testPurchase;
+  simulatedSub.acknowledgementState='ACKNOWLEDGEMENT_STATE_PENDING';
+  simulatedSub.lineItems[0].offerDetails.basePlanId=plan;
+  const session=await login(),before=subAcks;
+  const initial=await loadAccount(session,order);
+  assert.ok(initial.plus && initial.subscription && initial.billing);
+  assert.equal(subAcks,before+1);
+  return session;
+}
+describe('vendas sem acesso à rede',()=>{
+  beforeEach(async()=>{
+    await mf.dispose();
+    offline=false;
+    subAcks=0;
+    refund=false;
+    simulatedLife=structuredClone(paid);
+    subOffline=false;
+    await initialize('production');
+  });
+  test('vitalício em produção emulada, pendência, aprovação, restauração e revogação',async()=>{
+    const session=await login();
+    const life=[{id:lifetime,token:'mock-receipt'}];
+    const before=acks;
+    assert.equal((await loadAccount(session,life)).plus,false);
+    delete simulatedLife.testPurchaseContext;
+    simulatedLife.purchaseStateContext.purchaseState='PENDING';
+    assert.equal((await loadAccount(session,life)).plus,false);
+    assert.equal(acks,before);
+    simulatedLife.purchaseStateContext.purchaseState='PURCHASED';
+    const awarded=await loadAccount(session,life);
+    assert.ok(awarded.plus && !awarded.subscription);
+    await cleanup();
+    const second=await login();
+    assert.ok((await loadAccount(second)).plus);
+    assert.equal(acks,before+1);
+    simulatedLife.productLineItem[0].productOfferDetails.refundableQuantity=0;
+    assert.equal((await loadAccount(second)).plus,false);
+    assert.equal(await count('receipts'),0);
+  });
+  test('assinatura em outra conta ou pendente não é confirmada pelo verificador',async()=>{
+    const session=await login();
+    simulatedSub=structuredClone(subscribed);
+    delete simulatedSub.testPurchase;
+    simulatedSub.acknowledgementState='ACKNOWLEDGEMENT_STATE_PENDING';
+    simulatedSub.externalAccountIdentifiers.obfuscatedExternalAccountId='different';
+    assert.equal((await loadAccount(session,order)).plus,false);
+    simulatedSub.externalAccountIdentifiers.obfuscatedExternalAccountId=uid;
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_PENDING';
+    assert.equal((await loadAccount(session,order)).plus,false);
+    assert.equal(subAcks,0);
+    assert.equal(await count('receipts'),0);
+  });
+  test('modo produção emulado recusa recibo de teste e convite mesmo com configuração indevida',async()=>{
+    const health=await (await get('/health')).json();
+    assert.deepEqual(health,{package:pkg,status:'ok',billing:true,testPurchases:false});
+    assert.equal((await post('/demo',{code:demoCode})).status,404);
+    const session=await login();
+    simulatedSub=structuredClone(subscribed);
+    assert.equal((await loadAccount(session,order)).plus,false);
+    assert.equal(subAcks,0);
+    assert.equal(await count('receipts'),0);
+  });
+  test('revisor em produção acessa Plus e Drive sem pedidos e sem alterar outros usuários',async()=>{
+    await mf.dispose();
+    await initialize('production',{TEST_EMAIL:'',PRODUCTION_REVIEW_EMAIL_SHA256:await digest(reviewEmail)});
+    const before=acks;
+    try {
+      reviewLogin=true;
+      const session=await login(true);
+      const result=await loadAccount(session);
+      assert.equal(result.plus,true);
+      assert.equal(result.billing,false);
+      assert.equal(result.subscription,false);
+      assert.ok(result.until<=now()+21600 && result.until>now());
+      assert.equal((await post('/verify',[{id:lifetime,token:'mock-receipt'}],session)).status,400);
+      assert.equal((await (await post('/drive',{},session)).json()).access,'drive-temporary');
+      assert.equal((await post('/logout',{},session)).status,200);
+      assert.equal((await post('/verify',[],session)).status,401);
+      assert.equal((await loadAccount(await login(false))).plus,true);
+    } finally { reviewLogin=false; }
+    const regular=await loadAccount(await login());
+    assert.equal(regular.plus,false);
+    assert.equal(regular.billing,true);
+    assert.equal(await count('receipts'),0);
+    assert.equal(acks,before);
+  });
+  for (const plan of ['mensal','anual']) test('produção emulada, renovação '+plan+' sem reabrir o Android',async()=>{
+    const session=await activatePlan(plan);
+    const before=subAcks;
+    await expireCachedPeriod();
+    const expiry=now()+(plan==='mensal'?30:365)*86400;
+    simulatedSub.lineItems[0].expiryTime=new Date(expiry*1000).toISOString();
+    await cleanup();
+    assert.equal((await db.prepare('SELECT until FROM receipts').first()).until,expiry);
+    const second=await login();
+    const restored=await loadAccount(second);
+    assert.ok(restored.plus && restored.subscription);
+    assert.equal(restored.until,expiry);
+    assert.equal(subAcks,before);
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_CANCELED';
+    assert.ok((await loadAccount(session)).plus);
+    simulatedSub.subscriptionState='SUBSCRIPTION_STATE_EXPIRED';
+    await expireCachedPeriod();
+    await cleanup();
+    assert.equal(await count('receipts'),0);
+    assert.equal((await loadAccount(second)).plus,false);
+  });
+  test('falha transitória preserva vínculo sem prorrogar o Plus, nova consulta recupera',async()=>{
+    const session=await activatePlan('mensal');
+    await expireCachedPeriod();
+    try {
+      subOffline=true;
+      await cleanup();
+      const row=await db.prepare('SELECT until,retry_at FROM receipts').first();
+      assert.equal(row.until,1);
+      assert.ok(row.retry_at>now());
+      assert.equal((await post('/verify',[],session)).status,503);
+    } finally { subOffline=false; }
+    assert.ok((await loadAccount(session)).plus);
+    assert.equal((await db.prepare('SELECT retry_at FROM receipts').first()).retry_at,0);
+    assert.equal((await post('/delete-account',{},session)).status,200);
+    assert.equal(await count('receipts'),0);
+  });
+  test('pagamento suspenso ou pausado retira o Plus e impede nova venda até a recuperação',async()=>{
+    const session=await activatePlan('mensal');
+    for (const state of ['ON_HOLD','PAUSED']) {
+      await expireCachedPeriod();
+      simulatedSub.subscriptionState='SUBSCRIPTION_STATE_'+state;
+      await cleanup();
+      const row=await db.prepare('SELECT until,retry_at FROM receipts').first();
+      assert.equal(row.until,0);
+      assert.ok(row.retry_at>now());
+      const suspended=await loadAccount(session);
+      assert.equal(suspended.plus,false);
+      assert.equal(suspended.billing,false);
+      simulatedSub.subscriptionState='SUBSCRIPTION_STATE_ACTIVE';
+      assert.ok((await loadAccount(session)).plus);
+    }
+    assert.equal((await post('/delete-account',{},session)).status,200);
+    await cleanup();
+    assert.equal(await count('receipts'),0);
+  });
 });

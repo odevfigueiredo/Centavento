@@ -5,7 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "triggers": { "crons": ["17 4 * * *"] },
+  "triggers": { "crons": ["7,22,37,52 * * * *"] },
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "8271", "simple": { "limit": 60, "period": 60 } }
   ],

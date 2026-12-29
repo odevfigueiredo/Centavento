@@ -68,6 +68,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   int _generation = 0;
   bool get canSimulate => isPlanPreview && edition && !configured;
   bool get connected => _session != null;
+  bool get demo => _account?.startsWith('demo:') ?? false;
   bool get configured {
     final url = Uri.tryParse(endpoint);
     return edition &&
@@ -89,6 +90,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   bool canBuy(String id) =>
       billing &&
       connected &&
+      !demo &&
       verified &&
       !busy &&
       !_waiting &&
@@ -172,7 +174,13 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       if (connected) await _post(delete ? '/delete-account' : '/logout', {});
+      final wasDemo = demo;
       _reset();
+      if (wasDemo) {
+        message =
+            'Demonstração encerrada. Os lançamentos permanecem neste aparelho.';
+        return;
+      }
       message = delete
           ? 'Conta removida. Seus dados locais continuam neste aparelho.'
           : 'Conta desconectada.';
@@ -188,6 +196,11 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> signIn(BuildContext context, {bool drive = false}) async {
+    if (demo) {
+      message = 'Saia da demonstração antes de conectar uma conta Google.';
+      notifyListeners();
+      return;
+    }
     if (busy || !configured) return;
     final random = Random.secure();
     final verifier =
@@ -243,11 +256,50 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Demo sessions are issued by the server and are never saved on the device.
+  Future<void> startDemo(String code) async {
+    if (busy || !configured || connected || !billing) return;
+    busy = true;
+    message = null;
+    notifyListeners();
+    try {
+      final user = await _post('/demo', {'code': code.trim()}, anonymous: true);
+      final account = user['account'], session = user['session'];
+      if (user['demo'] != true ||
+          user['drive'] != false ||
+          account is! String ||
+          !account.startsWith('demo:') ||
+          session is! String ||
+          session.isEmpty) throw StateError('Convite inválido.');
+      _generation++;
+      _account = account;
+      email = 'Demonstração';
+      _session = session;
+      driveGranted = false;
+      await _sync();
+      if (plan != Plan.plus) throw StateError('Convite inativo.');
+    } catch (_) {
+      if (demo) _reset();
+      message =
+          'Não foi possível iniciar a demonstração. Confira o convite e a conexão.';
+    } finally {
+      _finish();
+    }
+  }
+
   Future<void> redeem(String code, String verifier,
       {bool drive = false}) async {
-    final user = await _post('/session', {'code': code, 'verifier': verifier},
+    final user = await _post(
+        '/session',
+        {
+          'code': code,
+          'verifier': verifier,
+          if (connected) 'expectedAccount': _account,
+          if (drive) 'requireDrive': true,
+        },
         anonymous: true);
     if (user['account'] is! String ||
+        (user['account'] as String).startsWith('demo:') ||
         user['email'] is! String ||
         user['session'] is! String ||
         (drive && user['drive'] != true) ||
@@ -269,7 +321,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _storeSession() async {
-    if (!connected) return;
+    if (!connected || demo) return;
     try {
       await _storage.invokeMethod(
           'write',
@@ -294,7 +346,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<String> driveToken(String account) async {
-    if (!driveGranted || email != account)
+    if (demo || !driveGranted || email != account)
       throw StateError('Reconecte a mesma conta do Drive.');
     final res = await _post('/drive', {});
     if (res['email'] != account ||
@@ -322,7 +374,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     final rows = <Map<String, String>>[];
     pending = false;
     var playAvailable = true;
-    if (billing) {
+    if (billing && !demo) {
       try {
         final owned = await _native<List>('owned');
         for (final item in owned!) {
@@ -337,12 +389,16 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     final response = await _post('/verify', rows);
-    if (response['account'] != _account) throw StateError('Conta inválida');
+    if (response['account'] != _account ||
+        (response['demo'] == true) != demo ||
+        (demo && response['billing'] != false)) {
+      throw StateError('Conta inválida');
+    }
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final remaining = (response['until'] as int) - now;
     final granted = response['plus'] == true && remaining > 0;
     _plan = granted ? Plan.plus : Plan.free;
-    subscribed = granted && response['subscription'] == true;
+    subscribed = !demo && granted && response['subscription'] == true;
     // A free response from a login-only server must never enable checkout.
     final acceptsOrders = !billing || response['billing'] == true;
     verified = acceptsOrders && playAvailable && (rows.isEmpty || granted);
@@ -354,6 +410,17 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
         unawaited(refresh());
       });
+    }
+    if (demo) {
+      if (!granted) {
+        _reset();
+        message = 'Demonstração encerrada.';
+        return;
+      }
+      verified = true;
+      message =
+          'Plus para demonstração. Use somente dados fictícios. Os lançamentos ficam neste aparelho.';
+      return;
     }
     message = pending
         ? 'Pagamento pendente. Aguarde a confirmação da loja.'
@@ -397,15 +464,41 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // A working catalog does not imply the server accepts this build's receipts.
+  // Check immediately before checkout, without sending the user's credentials.
+  Future<bool> _checkoutReady() async {
+    final req = http.Request('GET', Uri.parse(endpoint).resolve('/health'))
+      ..followRedirects = false
+      ..headers['Cache-Control'] = 'no-cache';
+    final res = await _http.send(req).timeout(const Duration(seconds: 10));
+    final body =
+        await res.stream.bytesToString().timeout(const Duration(seconds: 5));
+    if (res.statusCode != 200) return false;
+    final status = jsonDecode(body);
+    return status is Map &&
+        status['status'] == 'ok' &&
+        status['package'] == 'br.com.figueiredomotion.centavento' &&
+        status['billing'] == true &&
+        status['testPurchases'] == licenseTest;
+  }
+
   Future<void> buy(String key) async {
     if (!canBuy(key)) return;
     final price = prices[key];
+    final generation = _generation;
     busy = true;
     notifyListeners();
     try {
       await _sync();
       if (!verified || pending || plan != Plan.free || prices[key] != price) {
         message = 'Confira o plano e o preço atualizado antes de comprar.';
+        return;
+      }
+      if (!await _checkoutReady() || generation != _generation || !connected) {
+        verified = false;
+        prices = {};
+        message =
+            'Compras indisponíveis. Tente restaurar as compras mais tarde.';
         return;
       }
       _waiting = true;

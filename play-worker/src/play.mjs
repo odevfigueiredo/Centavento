@@ -1,4 +1,4 @@
-import { b64, digest, exchange, google, now, open, requireOk, seal, tokenURL, un64, utf8 } from './security.mjs';
+import { b64, digest, exchange, google, importKey, now, open, requireOk, seal, tokenURL, un64, utf8 } from './security.mjs';
 
 export const pkg = 'br.com.figueiredomotion.centavento';
 export const subscription = 'centavento.plus';
@@ -77,40 +77,93 @@ export async function publisher(env) {
 }
 
 export async function entitlement(api,stage,uid,kind,token) {
+  return (await inspect(api,stage,uid,kind,token)).until;
+}
+
+async function inspect(api,stage,uid,kind,token) {
+  requireOk(stage==='internal' || stage==='production',503);
   const data=await api.get(kind,token);
-  if (!data) return 0;
+  const result={until:0,retryAt:0};
+  if (!data) return result;
   const test=data.testPurchase!=null || data.testPurchaseContext!=null;
-  if (test !== (stage==='internal')) return 0;
+  if (test !== (stage==='internal')) return result;
   let until=0;
   if (kind===subscription) {
-    if (data.externalAccountIdentifiers?.obfuscatedExternalAccountId!==uid ||
-        !['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD',
-          'SUBSCRIPTION_STATE_CANCELED'].includes(data.subscriptionState)) return 0;
-    for (const item of data.lineItems || []) {
-      if (item.productId!==subscription || !['mensal','anual'].includes(item.offerDetails?.basePlanId)) continue;
+    if (data.externalAccountIdentifiers?.obfuscatedExternalAccountId!==uid) return result;
+    const items=(data.lineItems || []).filter(item=>item.productId===subscription &&
+      ['mensal','anual'].includes(item.offerDetails?.basePlanId));
+    if (!items.length) return result;
+    if (['SUBSCRIPTION_STATE_ON_HOLD','SUBSCRIPTION_STATE_PAUSED'].includes(data.subscriptionState)) {
+      return {...result,retryAt:now()+86400};
+    }
+    if (!['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD',
+          'SUBSCRIPTION_STATE_CANCELED'].includes(data.subscriptionState)) return result;
+    for (const item of items) {
       const expiry=Math.floor(Date.parse(item.expiryTime)/1000);
       if (Number.isFinite(expiry)) until=Math.max(until,expiry);
     }
   } else if (kind===lifetime) {
     if (data.obfuscatedExternalAccountId!==uid || data.purchaseStateContext?.purchaseState!=='PURCHASED' ||
-        data.productLineItem?.length!==1 || data.productLineItem[0]?.productId!==lifetime) return 0;
+        data.productLineItem?.length!==1 || data.productLineItem[0]?.productId!==lifetime) return result;
     const offer=data.productLineItem[0].productOfferDetails;
     if (!offer || offer.purchaseOptionId!=='vitalicio' || (offer.quantity??1)!==1 ||
-        (offer.refundableQuantity??1)!==1 || offer.consumptionState==='CONSUMPTION_STATE_CONSUMED') return 0;
+        (offer.refundableQuantity??1)!==1 || offer.consumptionState==='CONSUMPTION_STATE_CONSUMED') return result;
     until=253402300799;
   }
-  if (until<=now()) return 0;
+  if (until<=now()) return result;
   if (data.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING') await api.ack(kind,token);
-  else if (data.acknowledgementState!=='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED') return 0;
-  return until;
+  else if (data.acknowledgementState!=='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED') return result;
+  return {...result,until};
+}
+
+const receiptLabel=(stage,uid,id,kind)=>[stage,'play',uid,kind,id].join(':');
+
+// Only touch the exact row we read. A concurrent restore or deletion wins.
+function existingUpdate(db,row,until,retryAt) {
+  const where=' WHERE id=? AND uid=? AND kind=? AND until=? AND retry_at=? AND token=?';
+  const args=[row.id,row.uid,row.kind,row.until,row.retry_at,row.token];
+  if (!until && !retryAt) return db.prepare('DELETE FROM receipts'+where).bind(...args);
+  return db.prepare('UPDATE receipts SET until=?,retry_at=?'+where).bind(until,retryAt,...args);
+}
+
+export async function renewDue(env,time) {
+  if (env.ENABLE_BILLING!=='true') return;
+  const db=env.DB;
+  const due=await db.prepare("SELECT * FROM receipts WHERE kind='centavento.plus' "+
+    'AND max(until,retry_at)<=? ORDER BY max(until,retry_at) LIMIT 5').bind(time).all();
+  if (!due.results.length) return;
+  const api=await publisher(env);
+  requireOk(api,503);
+  const key=await importKey(env.STORAGE_KEY);
+  const updates=[];
+  for (const row of due.results) {
+    try {
+      const token=await open(key,receiptLabel(env.STAGE,row.uid,row.id,row.kind),row.token);
+      const {until,retryAt}=await inspect(api,env.STAGE,row.uid,row.kind,token);
+      updates.push(existingUpdate(db,row,until,retryAt));
+    } catch {
+      // A temporary error neither grants time nor discards proof of purchase.
+      updates.push(existingUpdate(db,row,row.until,time+3600));
+    }
+  }
+  await db.batch(updates);
 }
 
 export async function verify(env,key,user,rows) {
   requireOk(Array.isArray(rows) && rows.length<=3,400);
   const {uid,email}=user;
   const response={account:uid,email,until:0,plus:false,subscription:false,billing:false};
+  // Review is a non-billable account grant, never a Play receipt. Grant at
+  // most six hours at a time, renewed by the existing authenticated refresh.
+  if (user.review && (env.STAGE==='internal' ||
+      (env.STAGE==='production' && env.PRODUCTION_REVIEW_EMAIL_SHA256))) {
+    requireOk(rows.length===0,400);
+    response.until=Math.min(user.until,now()+21600);
+    response.plus=response.until>now();
+    return response;
+  }
   const receipts=new Map();
-  const label=(id,kind)=>[env.STAGE,'play',uid,kind,id].join(':');
+  const label=(id,kind)=>receiptLabel(env.STAGE,uid,id,kind);
   for (const row of rows) {
     requireOk([subscription,lifetime].includes(row?.id) && typeof row.token==='string' &&
       /^[\x21-\x7e]{1,4096}$/.test(row.token) && !['.','..'].includes(row.token),400);
@@ -121,30 +174,31 @@ export async function verify(env,key,user,rows) {
   const api=await publisher(env);
   if (!api) { requireOk(!rows.length); return response; }
   const db=env.DB;
-  const saved=await db.prepare('SELECT id,kind,token,until FROM receipts WHERE uid=? ORDER BY until DESC LIMIT 6')
+  const saved=await db.prepare('SELECT * FROM receipts WHERE uid=? ORDER BY until DESC LIMIT 6')
     .bind(uid).all();
   for (const old of saved.results) {
     requireOk(!receipts.has(old.id) || receipts.get(old.id).kind===old.kind,400);
     const token=await open(key,label(old.id,old.kind),old.token);
-    receipts.set(old.id,{kind:old.kind,token,previous:old.until});
+    receipts.set(old.id,{kind:old.kind,token,previous:old});
   }
   // A catalog outage must block checkout while allowing previously paid accounts to revalidate.
   try { response.billing=await api.ready(); } catch { response.billing=false; }
   const checked=await Promise.all([...receipts].map(async([id,r])=>({
-    ...r,id,until:await entitlement(api,env.STAGE,uid,r.kind,r.token)
+    ...r,id,...await inspect(api,env.STAGE,uid,r.kind,r.token)
   })));
   const updates=[];
-  for (const {id,kind,token,previous,until} of checked) {
-    if (!until) {
-      if (previous) updates.push(db.prepare('DELETE FROM receipts WHERE id=? AND uid=?').bind(id,uid));
-      continue;
+  for (const {id,kind,token,previous,until,retryAt} of checked) {
+    if (retryAt) response.billing=false;
+    if (previous && (!until || until!==previous.until || previous.retry_at)) {
+      updates.push(existingUpdate(db,previous,until,retryAt));
     }
-    if (previous!==until) {
+    if (!until) continue;
+    if (!previous) {
       const encrypted=await seal(key,label(id,kind),token);
       updates.push(db.prepare(
         'INSERT INTO receipts (id,uid,kind,token,until) SELECT ?,?,?,?,? '+
         'WHERE EXISTS(SELECT 1 FROM sessions WHERE id=? AND uid=? AND until>?) '+
-        'ON CONFLICT(id) DO UPDATE SET until=excluded.until WHERE receipts.uid=excluded.uid AND receipts.kind=excluded.kind'
+        'ON CONFLICT(id) DO NOTHING'
       ).bind(id,uid,kind,encrypted,until,user.id,uid,now()));
     }
     response.until=Math.max(response.until,until);
@@ -152,7 +206,8 @@ export async function verify(env,key,user,rows) {
   }
   if (updates.length) {
     const changes=await db.batch(updates);
-    requireOk(changes.every(r=>r.meta.changes>0));
+    // A concurrent update calls for a retry, not an authentication failure.
+    requireOk(changes.every(r=>r.meta.changes>0),503);
   }
   response.plus=response.until>now();
   return response;

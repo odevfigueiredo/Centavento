@@ -47,6 +47,33 @@ async function googleIdentity(jwt,client,expectedNonce) {
   return user;
 }
 
+// A closed tester must also be registered in Google OAuth and Play license testing.
+// Keep the allowlist in a Worker secret, separate from the app and public source.
+export async function testAccountAllowed(env,email) {
+  if (env.STAGE==='production') return true;
+  if (env.STAGE!=='internal' || !env.TEST_EMAIL || typeof email!=='string') return false;
+  const id=email.trim().toLowerCase();
+  if (id===env.TEST_EMAIL.trim().toLowerCase()) return true;
+  const list=(env.TESTER_EMAIL_HASHES||'').split(',');
+  return !!id && list.length<=100 && list.includes(await digest(id));
+}
+
+// Only a verified Google sign-in can reach this check. Never import the
+// internal allowlist into production. Removing the stage-specific secret
+// revokes the server grant on the next request, including existing sessions.
+export async function reviewAccount(env,email) {
+  const expected=env.STAGE==='production' ? env.PRODUCTION_REVIEW_EMAIL_SHA256 :
+    env.STAGE==='internal' && env.TEST_EMAIL ? env.REVIEW_EMAIL_SHA256 : null;
+  if (typeof email!=='string' || !/^[a-f0-9]{64}$/.test(expected||'')) return false;
+  const id=email.trim().toLowerCase();
+  const canonical=s=>s.trim().toLowerCase().replace(/@googlemail[.]com$/,'@gmail.com')
+    .replace(/[+][^@]*@/,'@').replaceAll('.','');
+  if (!/^[a-z0-9.]+@gmail[.]com$/.test(id) ||
+      canonical(id)===canonical(env.TEST_EMAIL||'') ||
+      canonical(id)===canonical('figueiredomotion@gmail.com')) return false;
+  return (await digest(id))===expected;
+}
+
 export async function callback(env,key,request,url) {
   const enc=(request.headers.get('cookie')||'').split(/;\s*/).find(c=>c.startsWith(cookieName));
   requireOk(enc);
@@ -58,7 +85,7 @@ export async function callback(env,key,request,url) {
   const tokens=await exchange({...oauth(env),grant_type:'authorization_code',code,
     redirect_uri:env.PUBLIC_URL+'/callback',code_verifier:data.verifier});
   const user=await googleIdentity(tokens.id_token,env.GOOGLE_CLIENT_ID,data.nonce);
-  if (env.STAGE==='internal') requireOk(user.email.toLowerCase()===env.TEST_EMAIL.toLowerCase());
+  requireOk(await testAccountAllowed(env,user.email) || await reviewAccount(env,user.email));
   const uid=await digest('centavento:'+user.sub);
   let drive=null;
   if (data.drive) {
@@ -79,13 +106,19 @@ export async function callback(env,key,request,url) {
 export async function redeem(env,body) {
   const ok=s=>typeof s==='string' && /^[A-Za-z0-9_-]{24,128}={0,2}$/.test(s);
   requireOk(ok(body?.code) && ok(body?.verifier),400);
+  // A Drive reconnection must match the existing Google subject. Consume
+  // the one-use code even on mismatch, without retaining a new session.
+  const expected=body.expectedAccount??null;
+  requireOk(expected===null || (typeof expected==='string' && /^[a-f0-9]{64}$/.test(expected)),400);
+  requireOk(body.requireDrive===undefined || typeof body.requireDrive==='boolean',400);
   const secret=nonce();
   const login=[await digest(body.code),await digest(body.verifier),now()];
   // In one D1 transaction, only the first caller can redeem the code.
   const [made]=await env.DB.batch([
     env.DB.prepare('INSERT INTO sessions (id,uid,email,until,drive) SELECT ?,uid,email,?,drive FROM logins '+
-      'WHERE code=? AND challenge=? AND until>? RETURNING uid,email,drive IS NOT NULL AS granted')
-      .bind(await digest(secret),now()+2592000,...login),
+      'WHERE code=? AND challenge=? AND until>? AND (? IS NULL OR uid=?) '+
+      'AND (?=0 OR drive IS NOT NULL) RETURNING uid,email,drive IS NOT NULL AS granted')
+      .bind(await digest(secret),now()+2592000,...login,expected,expected,body.requireDrive?1:0),
     env.DB.prepare('DELETE FROM logins WHERE code=? AND challenge=? AND until>?').bind(...login)
   ]);
   const row=made.results[0];
@@ -93,13 +126,40 @@ export async function redeem(env,body) {
   return {session:secret,account:row.uid,email:row.email,drive:!!row.granted};
 }
 
+// A demo code grants a separate local Plus profile, never a Google identity.
+// Rotate or remove the server-side digest to invalidate existing demo sessions.
+const demoLabel='demo@centavento.invalid';
+const demoEnabled=env=>env.STAGE==='internal' && /^[a-f0-9]{64}$/.test(env.DEMO_CODE_SHA256||'');
+async function demoPrefix(env) {
+  return 'demo:'+await digest(env.PUBLIC_URL+':'+env.DEMO_CODE_SHA256)+':';
+}
+
+export async function demoSession(env,input) {
+  requireOk(demoEnabled(env),404);
+  requireOk(typeof input?.code==='string' && /^[A-Za-z0-9_-]{43}$/.test(input.code));
+  const actual=await sha(input.code);
+  const expected=Uint8Array.from(env.DEMO_CODE_SHA256.match(/../g),x=>parseInt(x,16));
+  requireOk(crypto.subtle.timingSafeEqual(actual,expected));
+  const session=nonce(), account=await demoPrefix(env)+nonce();
+  const until=now()+86400;
+  await env.DB.prepare('INSERT INTO sessions (id,uid,email,until,drive) VALUES (?,?,?,?,NULL)')
+    .bind(await digest(session),account,demoLabel,until).run();
+  return {account,session,email:demoLabel,drive:false,demo:true};
+}
+
 export async function identity(env,request) {
   const bearer=request.headers.get('Authorization')||'';
   requireOk(/^Bearer [A-Za-z0-9_-]{43}$/.test(bearer),401);
-  const row=await env.DB.prepare('SELECT id,uid,email,drive FROM sessions WHERE id=? AND until>?')
+  const row=await env.DB.prepare('SELECT id,uid,email,drive,until FROM sessions WHERE id=? AND until>?')
     .bind(await digest(bearer.slice(7)),now()).first();
   requireOk(row,401);
-  if (env.STAGE==='internal') requireOk(row.email.toLowerCase()===env.TEST_EMAIL.toLowerCase());
+  if (row.uid.startsWith('demo:')) {
+    requireOk(demoEnabled(env) && row.email===demoLabel && row.drive===null &&
+      row.uid.startsWith(await demoPrefix(env)),401);
+    return {...row,demo:true};
+  }
+  if (await reviewAccount(env,row.email)) return {...row,review:true};
+  requireOk(await testAccountAllowed(env,row.email),401);
   return row;
 }
 

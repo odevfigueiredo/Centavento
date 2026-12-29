@@ -20,7 +20,8 @@ play-verifier/main.py play-verifier/sales.py play-verifier/test_main.py play-ver
 play-verifier/Dockerfile play-verifier/.dockerignore play-verifier/.gcloudignore play-verifier/catalog.py play-verifier/test_catalog.py
 play-verifier/compose.play.yaml scripts/avisos_billing.py scripts/Android-Billing.csv
 docs/CLOUDFLARE.md play-worker/src/index.mjs play-worker/src/play.mjs play-worker/src/auth.mjs
-play-worker/src/security.mjs play-worker/migrations/0001_inicial.sql play-worker/wrangler.example.jsonc
+play-worker/src/security.mjs play-worker/migrations/0001_inicial.sql play-worker/migrations/0002_renovacao.sql
+play-worker/wrangler.example.jsonc play-worker/wrangler.production.example.jsonc
 play-worker/test.mjs play-worker/package.json play-worker/package-lock.json play-worker/.gitignore
 """.split()
 TREES = """

@@ -1,8 +1,8 @@
 import {HttpError, digest, importKey, now, requireOk} from './security.mjs';
-import {login,callback,redeem,identity,driveToken} from './auth.mjs';
-import {verify,pkg,publisher} from './play.mjs';
+import {login,callback,redeem,demoSession,identity,driveToken} from './auth.mjs';
+import {verify,pkg,publisher,renewDue} from './play.mjs';
 
-const routes=new Set(['/session','/verify','/drive','/logout','/disconnect-drive','/delete-account']);
+const routes=new Set(['/demo','/session','/verify','/drive','/logout','/disconnect-drive','/delete-account']);
 async function body(req) {
   requireOk(req.headers.get('Content-Type')?.split(';')[0].trim()==='application/json',415);
   requireOk(Number(req.headers.get('content-length')||0)<=24576,413);
@@ -38,6 +38,7 @@ async function route(req,env) {
   const key=await importKey(env.STORAGE_KEY);
   if (path==='/health') {
     await env.DB.prepare('SELECT id FROM sessions LIMIT 1').first();
+    await env.DB.prepare('SELECT retry_at FROM receipts LIMIT 1').first();
     const play=await publisher(env);
     const billing=!!play && await play.ready();
     requireOk(billing || env.ENABLE_BILLING==='false',503);
@@ -45,9 +46,22 @@ async function route(req,env) {
   }
   if (path==='/login') return login(env,key,url);
   if (path==='/callback') return callback(env,key,req,url);
+  if (path==='/demo') {
+    requireOk(!origin && !req.headers.has('Authorization'));
+    return Response.json(await demoSession(env,await body(req)));
+  }
   if (path==='/session') return Response.json(await redeem(env,await body(req)));
   const user=await identity(env,req);
   const input=await body(req);
+  if (user.demo) {
+    if (path==='/verify') {
+      requireOk(Array.isArray(input) && input.length===0,400);
+      return Response.json({account:user.uid,until:user.until,plus:true,demo:true,billing:false,subscription:false});
+    }
+    requireOk(path==='/logout'||path==='/delete-account');
+    await env.DB.prepare('DELETE FROM sessions WHERE id=? AND uid=?').bind(user.id,user.uid).run();
+    return Response.json({});
+  }
   switch(path) {
     case '/verify': return Response.json(await verify(env,key,user,input));
     case '/drive': return Response.json(await driveToken(env,key,user));
@@ -89,7 +103,9 @@ export default {
   },
   async scheduled(_event,env) {
     const time=now();
-    await env.DB.batch(['logins','sessions','receipts'].map(t=>
+    await env.DB.batch(['logins','sessions'].map(t=>
       env.DB.prepare('DELETE FROM '+t+' WHERE until<=?').bind(time)));
+    // A renewal can have happened since the last time Android sent a receipt.
+    await renewDue(env,time);
   }
 };

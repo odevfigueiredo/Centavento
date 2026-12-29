@@ -55,6 +55,11 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
         if (!playAccess.configured)
           throw StateError(
               'Use Salvar via Android e escolha o Drive na lista de destinos.');
+        if (playAccess.demo) {
+          _message(
+              'Para conectar sua própria conta do Drive, encerre a demonstração em Planos do Centavento.');
+          return;
+        }
         await playAccess.signIn(context, drive: true);
         if (!mounted) return;
         if (!playAccess.driveGranted) {

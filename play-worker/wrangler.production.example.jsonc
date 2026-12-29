@@ -1,0 +1,21 @@
+{
+  "name": "centavento-producao",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["7,22,37,52 * * * *"] },
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "8272", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "centavento-producao", "database_id": "SUBSTITUIR_PELO_ID_DO_D1" }
+  ],
+  "vars": {
+    "PUBLIC_URL": "https://centavento-producao.SUBDOMINIO.workers.dev",
+    "STAGE": "production",
+    "ENABLE_BILLING": "false",
+    "WEB_ORIGIN": ""
+  }
+}

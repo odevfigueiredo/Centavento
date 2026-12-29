@@ -80,6 +80,39 @@ class _PremiumPageState extends State<PremiumPage> {
     if (!store.busy) store.refresh();
   }
 
+  Future<void> _demo() async {
+    var invite = '';
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Demonstração do Plus'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text(
+                'Use um aparelho de teste com dados fictícios. A demonstração usa o extrato local e termina ao fechar o app. Compras e Drive ficam desconectados.'),
+            const SizedBox(height: 14),
+            TextField(
+              onChanged: (value) => invite = value.trim(),
+              autocorrect: false,
+              enableSuggestions: false,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Código do convite'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, invite),
+              child: const Text('Iniciar')),
+        ],
+      ),
+    );
+    if (mounted && code != null && code.isNotEmpty) await store.startDemo(code);
+  }
+
   Future<void> _delete() async {
     final yes = await showDialog<bool>(
         context: context,
@@ -162,19 +195,32 @@ class _PremiumPageState extends State<PremiumPage> {
                                   ])
                                 ],
                                 if (store.configured) ...[
-                                  if (store.connected) Text(store.email!),
+                                  if (store.connected && !store.demo)
+                                    Text(store.email!),
                                   if (store.busy)
                                     const LinearProgressIndicator(),
                                   if (store.message != null)
                                     Text(store.message!),
-                                  if (!store.connected)
+                                  if (!store.connected) ...[
                                     FilledButton.icon(
                                         onPressed: store.busy
                                             ? null
                                             : () => store.signIn(context),
                                         icon: const Icon(
                                             Icons.account_circle_outlined),
-                                        label: const Text('Entrar com Google'))
+                                        label: const Text('Entrar com Google')),
+                                    if (licenseTest && store.billing)
+                                      TextButton(
+                                          onPressed: store.busy ? null : _demo,
+                                          child: const Text(
+                                              'Demonstração com convite')),
+                                  ] else if (store.demo)
+                                    OutlinedButton(
+                                        onPressed: store.busy
+                                            ? null
+                                            : () => store.disconnect(),
+                                        child:
+                                            const Text('Encerrar demonstração'))
                                   else
                                     Wrap(spacing: 8, children: [
                                       OutlinedButton(
@@ -194,8 +240,9 @@ class _PremiumPageState extends State<PremiumPage> {
                                           child: const Text('Excluir conta'))
                                     ]),
                                   const SizedBox(height: 8),
-                                  const Text(
-                                      'A mesma conta libera o Plus em dispositivos compatíveis. A conexão não sincroniza o extrato.'),
+                                  if (!store.demo)
+                                    const Text(
+                                        'A mesma conta libera o Plus em dispositivos compatíveis. A conexão não sincroniza o extrato.'),
                                 ],
                                 const SizedBox(height: 14),
                                 Card.outlined(
@@ -276,6 +323,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                       child: const Text(
                                           'Gerenciar assinatura no Google Play')),
                                 if (!paid &&
+                                    !store.demo &&
                                     (store.canSimulate || store.billing)) ...[
                                   const SizedBox(height: 20),
                                   Text('Escolha como pagar',
@@ -290,7 +338,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                       child: Padding(
                                         padding: const EdgeInsets.all(14),
                                         child: Text(
-                                          'Teste interno • Use somente um cartão de teste do Google Play. Se aparecer uma forma de pagamento real, cancele.',
+                                          'Teste de licença • Use somente um cartão de teste do Google Play. Se aparecer uma forma de pagamento real, cancele.',
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
                                                   color: c.onTertiaryContainer),
@@ -322,6 +370,37 @@ class _Offer extends StatelessWidget {
   const _Offer(this.store, this.product);
   final PlayAccess store;
   final String product;
+
+  Future<void> _checkout(BuildContext context, String price) async {
+    if (licenseTest) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: const Text('Compra de teste'),
+          content: const Text(
+              'Continue apenas se você foi cadastrado no teste de licença. '
+              'Na próxima tela, escolha um cartão de teste do Google Play. '
+              'Se aparecer um meio de pagamento real, cancele para evitar uma cobrança.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Abrir Google Play')),
+          ],
+        ),
+      );
+      if (proceed != true ||
+          !context.mounted ||
+          store.prices[product] != price) {
+        return;
+      }
+    }
+    await store.buy(product);
+  }
+
   @override
   Widget build(BuildContext context) {
     final (name, reference, period) = switch (product) {
@@ -355,7 +434,7 @@ class _Offer extends StatelessWidget {
                   if (!store.canSimulate && price != null)
                     FilledButton(
                         onPressed: store.canBuy(product)
-                            ? () => store.buy(product)
+                            ? () => _checkout(context, price)
                             : null,
                         child: Text(product == lifeSku
                             ? 'Comprar acesso vitalício'

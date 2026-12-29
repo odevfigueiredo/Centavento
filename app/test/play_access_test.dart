@@ -18,10 +18,19 @@ void main() {
   late PlayAccess store;
   bool plus = false, pending = false, wrong = false;
   bool? acceptsOrders;
+  late Map<String, dynamic> health;
+  int healthCode = 200;
   int price = 790, remaining = 3600, launched = 0;
   setUp(() async {
     plus = pending = wrong = false;
     acceptsOrders = true;
+    healthCode = 200;
+    health = {
+      'status': 'ok',
+      'package': 'br.com.figueiredomotion.centavento',
+      'billing': true,
+      'testPurchases': licenseTest,
+    };
     price = 790;
     remaining = 3600;
     launched = 0;
@@ -59,6 +68,13 @@ void main() {
                 }),
                 200);
           if (r.url.path == '/logout') return http.Response('{}', 200);
+          if (r.url.path == '/health') {
+            expect(r.method, 'GET');
+            expect(r.followRedirects, isFalse);
+            expect(r.headers.containsKey('authorization'), isFalse);
+            expect(r.url.query, isEmpty);
+            return http.Response(jsonEncode(health), healthCode);
+          }
           expect(r.url.path, '/verify');
           expect(r.headers['authorization'], 'Bearer example');
           expect(jsonDecode(r.body), isEmpty);
@@ -78,6 +94,85 @@ void main() {
   tearDown(() {
     store.dispose();
     messenger.setMockMethodCallHandler(channel, null);
+  });
+  test(
+      'demo uses a server grant, never contacts Play and never stores a session',
+      () async {
+    var revoked = false;
+    final calls = <String>[], native = <String>[];
+    const demoChannel = MethodChannel('billing/demo');
+    const storage = MethodChannel('centavento/session');
+    messenger.setMockMethodCallHandler(demoChannel, (call) async {
+      native.add(call.method);
+      return null;
+    });
+    messenger.setMockMethodCallHandler(storage, (call) async {
+      if (call.method == 'write') native.add('write');
+      return null;
+    });
+    final demo = PlayAccess(
+      edition: true,
+      billing: true,
+      channel: demoChannel,
+      endpoint: 'https://unit.invalid/verify',
+      client: MockClient((r) async {
+        calls.add(r.url.path);
+        if (r.url.path == '/demo') {
+          expect(r.headers['Authorization'], isNull);
+          if (jsonDecode(r.body)['code'] != 'invitation')
+            return http.Response('{}', 403);
+          return http.Response(
+              jsonEncode({
+                'demo': true,
+                'account': 'demo:unit',
+                'session': 'example',
+                'drive': false,
+              }),
+              200);
+        }
+        expect(r.headers['Authorization'], 'Bearer example');
+        if (r.url.path == '/logout') return http.Response('{}', 200);
+        expect(r.url.path, '/verify');
+        expect(jsonDecode(r.body), isEmpty);
+        if (revoked) return http.Response('{}', 401);
+        return http.Response(
+            jsonEncode({
+              'demo': true,
+              'account': 'demo:unit',
+              'plus': true,
+              'billing': false,
+              'until': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 900,
+            }),
+            200);
+      }),
+    );
+    try {
+      await demo.startDemo('wrong');
+      expect(demo.connected, false);
+      expect(demo.plan, Plan.free);
+      await demo.startDemo(' invitation ');
+      expect(demo.demo, true);
+      expect(demo.plan, Plan.plus);
+      expect(demo.verified, true);
+      expect(demo.driveGranted, false);
+      expect(demo.canBuy('mensal'), false);
+      await demo.buy('mensal');
+      await expectLater(demo.driveToken('Demonstração'), throwsStateError);
+      expect(calls, ['/demo', '/demo', '/verify']);
+      await demo.disconnect();
+      expect(demo.plan, Plan.free);
+      expect(demo.demo, false);
+      await demo.startDemo('invitation');
+      revoked = true;
+      await demo.refresh();
+      expect(demo.connected, false);
+      expect(demo.plan, Plan.free);
+      expect(native, isEmpty);
+    } finally {
+      demo.dispose();
+      messenger.setMockMethodCallHandler(demoChannel, null);
+      messenger.setMockMethodCallHandler(storage, null);
+    }
   });
   test('one paid tier, all premium tools and three payment periods', () {
     expect(Plan.values.length, 2);
@@ -127,6 +222,36 @@ void main() {
       expect(store.canBuy('mensal'), isFalse);
       expect(launched, 0);
     }
+  });
+  test('checkout checks package, service and receipt mode on each attempt',
+      () async {
+    final ready = Map<String, dynamic>.of(health);
+    for (final changes in [
+      {'testPurchases': !licenseTest},
+      {'testPurchases': null},
+      {'testPurchases': licenseTest.toString()},
+      {'package': 'other.app'},
+      {'status': 'error'},
+      {'billing': false},
+    ]) {
+      health = {...ready, ...changes};
+      await store.refresh();
+      expect(store.canBuy('mensal'), isTrue);
+      await store.buy('mensal');
+      expect(launched, 0);
+      expect(store.canBuy('mensal'), isFalse);
+    }
+    health = ready;
+    for (final status in [302, 503]) {
+      healthCode = status;
+      await store.refresh();
+      await store.buy(lifeSku);
+      expect(launched, 0);
+    }
+    healthCode = 200;
+    await store.refresh();
+    await store.buy('anual');
+    expect(launched, 1);
   });
   test('each paid option launches at most one checkout while waiting',
       () async {
@@ -187,6 +312,41 @@ void main() {
     expect(store.canBuy(lifeSku), isFalse);
   });
 
+  testWidgets('test builds require confirmation before opening Google Play',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+            data: const MediaQueryData(
+                size: Size(320, 640), textScaler: TextScaler.linear(1.5)),
+            child: PremiumPage(access: store))));
+    await tester.pumpAndSettle();
+    final monthly = find.text('Assinar plano mensal');
+    await tester.scrollUntilVisible(monthly, 120);
+    await tester.pumpAndSettle();
+    await tester.tap(monthly);
+    await tester.pumpAndSettle();
+    if (licenseTest) {
+      expect(find.text('Compra de teste'), findsOneWidget);
+      expect(launched, 0);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(launched, 0);
+      await tester.tap(monthly);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir Google Play'));
+      await tester.pumpAndSettle();
+    } else {
+      expect(find.text('Compra de teste'), findsNothing);
+    }
+    expect(launched, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await store.disconnect();
+  });
   testWidgets('narrow paywall has an accessible title and one login hint',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -205,8 +365,18 @@ void main() {
     expect(tester.widget<Text>(find.text('Planos')).semanticsLabel,
         'Planos do Centavento');
     if (licenseTest) {
+      await tester.ensureVisible(find.text('Demonstração com convite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demonstração com convite'));
+      await tester.pumpAndSettle();
+      expect(find.text('Código do convite'), findsOneWidget);
+      expect(
+          tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(signedOut.connected, isFalse);
       await tester.scrollUntilVisible(
-          find.textContaining('Teste interno •'), 160);
+          find.textContaining('Teste de licença •'), 160);
       expect(find.textContaining('cartão de teste'), findsOneWidget);
     }
     await tester.scrollUntilVisible(find.text('Renovação mensal'), 100);
