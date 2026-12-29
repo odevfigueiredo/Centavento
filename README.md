@@ -7,7 +7,7 @@
 <p align="center">Organize suas finanças no Android, Windows e Linux, mesmo sem conexão.</p>
 
 <p align="center">
-  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-20">Versão 1.0 (20)</a> ·
+  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-22">Versão 1.0 (22)</a> ·
   <a href="docs/FONTE_ANDROID.md">Guia técnico</a> ·
   <a href="apresentacao/GALERIA.md">Galeria</a> ·
   <a href="apresentacao/GALERIA.md#auditoria-visual">Auditoria visual</a> ·
@@ -22,7 +22,7 @@
 - Escolha entre [nove widgets para Android](apresentacao/GALERIA.md#widgets-do-android) que acompanham a cor do app e mostram o próximo mês, os atrasados e os gastos de hoje.
 - Conecte seus dispositivos a um servidor privado opcional para sincronizar dados e acessar o portal web.
 
-> **Atualização no Android** — A versão 1.0 (20) corresponde à faixa de teste fechado no Google Play. Antes de desinstalar o app, exporte o backup SQLite completo e os anexos. Confira se os arquivos estão salvos fora do app. [Código e opções de compilação](COMPILACAO.json).
+> **Atualização no Android** — A versão 1.0 (22) corresponde à faixa de teste fechado no Google Play. Antes de desinstalar o app, exporte o backup SQLite completo e os anexos. Confira se os arquivos estão salvos fora do app. [Código e opções de compilação](COMPILACAO.json).
 
 [Licença GPL-3.0](LICENSE) · [Créditos e dependências](NOTICE.md)
 

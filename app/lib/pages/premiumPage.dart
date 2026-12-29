@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:budget/lume/motion_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:budget/lume/play_charts.dart';
 import 'package:budget/lume/play_categories.dart';
@@ -135,239 +137,568 @@ class _PremiumPageState extends State<PremiumPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
+    final animate = CentaventoMotion.effectsEnabled(context);
+    final dark = theme.brightness == Brightness.dark;
     return Scaffold(
-        appBar: AppBar(title: LayoutBuilder(builder: (ctx, constraints) {
-          const title = 'Planos do Centavento';
-          final style = DefaultTextStyle.of(ctx).style;
-          final painter = TextPainter(
-              text: TextSpan(text: title, style: style),
-              textDirection: Directionality.of(ctx),
-              textScaler: MediaQuery.textScalerOf(ctx),
-              maxLines: 1)
-            ..layout();
-          final compact = painter.width > constraints.maxWidth;
-          painter.dispose();
-          return Text(compact ? 'Planos' : title, semanticsLabel: title);
-        })),
+        backgroundColor: Color.alphaBlend(
+            c.primary.withOpacity(dark ? .035 : .025), c.surface),
+        appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            centerTitle: false,
+            title: LayoutBuilder(builder: (ctx, size) {
+              const title = 'Planos do Centavento';
+              final p = TextPainter(
+                  text: TextSpan(
+                      text: title, style: DefaultTextStyle.of(ctx).style),
+                  textDirection: Directionality.of(ctx),
+                  textScaler: MediaQuery.textScalerOf(ctx),
+                  maxLines: 1)
+                ..layout();
+              final short = p.width > size.maxWidth;
+              p.dispose();
+              return Text(short ? 'Planos' : title, semanticsLabel: title);
+            })),
         body: SafeArea(
             child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
+                    constraints: const BoxConstraints(maxWidth: 564),
                     child: ListenableBuilder(
                         listenable: store,
                         builder: (ctx, _) {
                           final paid = store.plan == Plan.plus;
-                          return ListView(
-                              padding: const EdgeInsets.fromLTRB(18, 8, 18, 36),
-                              children: [
-                                if (widget.reason != null && !paid)
-                                  Padding(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 14),
-                                      child: Text(widget.reason!)),
-                                Text(centaventoDeveloper,
-                                    style: theme.textTheme.labelLarge
-                                        ?.copyWith(color: c.primary)),
-                                AnimatedSwitcher(
-                                    duration:
-                                        MediaQuery.disableAnimationsOf(context)
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 240),
-                                    child: Align(
-                                        key: ValueKey(store.plan),
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                            'Seu plano é ' + store.plan.title,
-                                            style: theme
-                                                .textTheme.headlineSmall))),
-                                const SizedBox(height: 10),
-                                if (store.canSimulate) ...[
-                                  const Text(
-                                      'Prévia sem cobrança. Experimente os dois planos até reiniciar o aplicativo.'),
-                                  Wrap(spacing: 8, children: [
-                                    for (final p in Plan.values)
-                                      ChoiceChip(
-                                          key: ValueKey('preview-' + p.name),
-                                          label: Text(p.title),
-                                          selected: store.plan == p,
-                                          onSelected: (_) => store.simulate(p))
-                                  ])
-                                ],
-                                if (store.configured) ...[
-                                  if (store.connected && !store.demo)
-                                    Text(store.email!),
-                                  if (store.busy)
-                                    const LinearProgressIndicator(),
-                                  if (store.message != null)
-                                    Text(store.message!),
-                                  if (!store.connected) ...[
-                                    FilledButton.icon(
-                                        onPressed: store.busy
-                                            ? null
-                                            : () => store.signIn(context),
-                                        icon: const Icon(
-                                            Icons.account_circle_outlined),
-                                        label: const Text('Entrar com Google')),
-                                    if (licenseTest && store.billing)
-                                      TextButton(
-                                          onPressed: store.busy ? null : _demo,
-                                          child: const Text(
-                                              'Demonstração com convite')),
-                                  ] else if (store.demo)
-                                    OutlinedButton(
-                                        onPressed: store.busy
-                                            ? null
-                                            : () => store.disconnect(),
-                                        child:
-                                            const Text('Encerrar demonstração'))
-                                  else
-                                    Wrap(spacing: 8, children: [
-                                      OutlinedButton(
-                                          onPressed:
-                                              store.busy ? null : store.refresh,
-                                          child: Text(store.billing
-                                              ? 'Restaurar compras'
-                                              : 'Atualizar plano')),
-                                      TextButton(
-                                          onPressed: store.busy
-                                              ? null
-                                              : () => store.disconnect(),
-                                          child: const Text('Sair')),
-                                      TextButton(
-                                          onPressed:
-                                              store.busy ? null : _delete,
-                                          child: const Text('Excluir conta'))
-                                    ]),
-                                  const SizedBox(height: 8),
-                                  if (!store.demo)
-                                    const Text(
-                                        'A mesma conta libera o Plus em dispositivos compatíveis. A conexão não sincroniza o extrato.'),
-                                ],
-                                const SizedBox(height: 14),
-                                Card.outlined(
-                                    margin: EdgeInsets.zero,
-                                    child: Padding(
-                                        padding: const EdgeInsets.all(18),
-                                        child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              Text('Grátis',
-                                                  style: theme
-                                                      .textTheme.titleLarge),
-                                              const Text(
-                                                  'Lançamentos, histórico e backup. Cinco categorias e quatro subcategorias prontas, uma subcategoria própria, um orçamento e duas metas.'),
-                                              const SizedBox(height: 6),
-                                              Text(Plan.free.chartCount
-                                                      .toString() +
-                                                  ' gráficos personalizáveis, 3 regras do Smart Sync e simulações de até 3 meses.'),
-                                            ]))),
-                                const SizedBox(height: 14),
-                                Card(
-                                    margin: EdgeInsets.zero,
-                                    color: c.primaryContainer,
-                                    child: Padding(
-                                        padding: const EdgeInsets.all(18),
-                                        child: DefaultTextStyle(
-                                            style: theme.textTheme.bodyMedium!
-                                                .copyWith(
-                                                    color:
-                                                        c.onPrimaryContainer),
-                                            child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.stretch,
-                                                children: [
-                                                  Text('Centavento Plus',
-                                                      style: theme.textTheme
-                                                          .headlineSmall
-                                                          ?.copyWith(
-                                                              color: c
-                                                                  .onPrimaryContainer)),
-                                                  for (final label in [
-                                                    'Categorias, subcategorias, orçamentos e metas sem limite comercial',
-                                                    'Smart Sync automático, regras ilimitadas e confirmação em lote',
-                                                    'Todos os ' +
-                                                        Plan.plus.chartCount
-                                                            .toString() +
-                                                        ' gráficos e simulações de até 120 meses',
-                                                    'Temas, fontes, cartões, transições, cores, ícones e emojis'
-                                                  ])
-                                                    Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .only(top: 12),
-                                                        child: Row(
-                                                            crossAxisAlignment:
-                                                                CrossAxisAlignment
-                                                                    .start,
-                                                            children: [
-                                                              Icon(
-                                                                  Icons
-                                                                      .check_circle_outline,
-                                                                  size: 20,
-                                                                  color: c
-                                                                      .onPrimaryContainer),
-                                                              const SizedBox(
-                                                                  width: 10),
-                                                              Expanded(
-                                                                  child: Text(
-                                                                      label))
-                                                            ]))
-                                                ])))),
-                                if (store.subscribed && store.billing)
-                                  OutlinedButton(
-                                      onPressed: () => launchUrl(Uri.https(
-                                          'play.google.com',
-                                          '/store/account/subscriptions')),
-                                      child: const Text(
-                                          'Gerenciar assinatura no Google Play')),
-                                if (!paid &&
-                                    !store.demo &&
-                                    (store.canSimulate || store.billing)) ...[
-                                  const SizedBox(height: 20),
-                                  Text('Escolha como pagar',
-                                      style: theme.textTheme.titleLarge),
-                                  const Text(
-                                      'Os três formatos dão acesso aos mesmos recursos. As assinaturas se renovam automaticamente até o cancelamento no Google Play.'),
-                                  if (licenseTest && store.billing) ...[
-                                    const SizedBox(height: 12),
-                                    Card(
-                                      color: c.tertiaryContainer,
-                                      margin: EdgeInsets.zero,
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(14),
-                                        child: Text(
-                                          'Teste de licença • Use somente um cartão de teste do Google Play. Se aparecer uma forma de pagamento real, cancele.',
+                          final offers = !paid &&
+                              !store.demo &&
+                              (store.canSimulate || store.billing);
+                          final saving = _saving(store);
+                          final loggedOut =
+                              store.configured && !store.connected;
+                          return SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(16, 6, 16, 36),
+                              child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _PlusCover(paid: paid, animate: animate),
+                                    if (widget.reason != null && !paid)
+                                      Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 14),
+                                          child: Text(widget.reason!)),
+                                    if (store.canSimulate) ...[
+                                      const SizedBox(height: 10),
+                                      const Text(
+                                          'Prévia sem cobrança. Experimente os dois planos até reiniciar o aplicativo.'),
+                                      Wrap(spacing: 8, children: [
+                                        for (final p in Plan.values)
+                                          ChoiceChip(
+                                              key:
+                                                  ValueKey('preview-' + p.name),
+                                              label: Text(p.title),
+                                              selected: store.plan == p,
+                                              onSelected: (_) =>
+                                                  store.simulate(p))
+                                      ])
+                                    ],
+                                    if (store.configured) ...[
+                                      const SizedBox(height: 12),
+                                      if (store.busy)
+                                        const LinearProgressIndicator(),
+                                      if (store.message != null &&
+                                          store.message !=
+                                              'Conta conectada ao plano Grátis.' &&
+                                          store.message != 'Plus confirmado.')
+                                        Semantics(
+                                            liveRegion: true,
+                                            child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        vertical: 8),
+                                                child: Text(store.message!))),
+                                      if (loggedOut) ...[
+                                        if (offers)
+                                          const Padding(
+                                              padding:
+                                                  EdgeInsets.only(bottom: 8),
+                                              child: Text(
+                                                  'Entre com Google para ver os preços ou restaurar suas compras.')),
+                                        FilledButton.icon(
+                                            onPressed: store.busy
+                                                ? null
+                                                : () => store.signIn(context),
+                                            icon: const Icon(
+                                                Icons.account_circle_outlined),
+                                            label: const Text(
+                                                'Entrar com Google',
+                                                textAlign: TextAlign.center)),
+                                        if (licenseTest && store.billing)
+                                          TextButton(
+                                              onPressed:
+                                                  store.busy ? null : _demo,
+                                              child: const Text(
+                                                  'Demonstração com convite')),
+                                      ],
+                                      if (store.demo)
+                                        OutlinedButton(
+                                            onPressed: store.busy
+                                                ? null
+                                                : () => store.disconnect(),
+                                            child: const Text(
+                                                'Encerrar demonstração')),
+                                      if (store.subscribed && store.billing)
+                                        OutlinedButton(
+                                            onPressed: () => launchUrl(Uri.https(
+                                                'play.google.com',
+                                                '/store/account/subscriptions')),
+                                            child: const Text(
+                                                'Gerenciar assinatura no Google Play',
+                                                textAlign: TextAlign.center)),
+                                    ],
+                                    if (offers) ...[
+                                      const SizedBox(height: 10),
+                                      Text('Escolha seu plano',
+                                          style: _display(c.onSurface, 22)),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                          'Mesmo acesso ao Plus em todas as opções.',
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
-                                                  color: c.onTertiaryContainer),
-                                        ),
+                                                  color: c.onSurfaceVariant)),
+                                      if (licenseTest && store.billing)
+                                        Container(
+                                            margin:
+                                                const EdgeInsets.only(top: 12),
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                                color: c.tertiaryContainer,
+                                                borderRadius:
+                                                    BorderRadius.circular(16)),
+                                            child: Text(
+                                                'Teste de licença • Use somente um cartão de teste do Google Play. Se aparecer uma forma de pagamento real, cancele. Na simulação, 5 minutos equivalem a um mês e 30 minutos a um ano.',
+                                                style: theme
+                                                    .textTheme.bodyMedium
+                                                    ?.copyWith(
+                                                        color: c
+                                                            .onTertiaryContainer))),
+                                      for (final (i, key) in products.indexed)
+                                        _Entrance(
+                                            index: i,
+                                            enabled: animate,
+                                            child: _Offer(store, key,
+                                                saving: saving)),
+                                      const SizedBox(height: 14),
+                                      Text(
+                                          store.canSimulate
+                                              ? 'Preços de referência para o Brasil. As compras estão desativadas nesta prévia.'
+                                              : 'As assinaturas mensal e anual se renovam automaticamente até o cancelamento no Google Play. O acesso vitalício é pago uma única vez.',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                  color: c.onSurfaceVariant,
+                                                  height: 1.5)),
+                                    ],
+                                    const SizedBox(height: 24),
+                                    Text(
+                                        paid
+                                            ? 'Seu Plus'
+                                            : 'O que o Plus inclui',
+                                        style: _display(c.onSurface, 22)),
+                                    const SizedBox(height: 8),
+                                    for (final (icon, title, description) in [
+                                      (
+                                        Icons.category_outlined,
+                                        'Organização sem limites',
+                                        'Crie categorias, subcategorias, orçamentos e metas à vontade.'
                                       ),
-                                    ),
-                                  ],
-                                  if (!store.canSimulate &&
-                                      !store.connected) ...[
+                                      (
+                                        Icons.auto_awesome_outlined,
+                                        'Smart Sync automático',
+                                        'Use regras ilimitadas e confirme os lançamentos em lote.'
+                                      ),
+                                      (
+                                        Icons.stacked_line_chart_rounded,
+                                        'Todos os ' +
+                                            Plan.plus.chartCount.toString() +
+                                            ' gráficos',
+                                        'Compare cenários e simule até 120 meses.'
+                                      ),
+                                      (
+                                        Icons.palette_outlined,
+                                        'Seu estilo',
+                                        'Personalize cores, temas, fontes, cartões, transições, ícones e emojis.'
+                                      )
+                                    ])
+                                      Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 9),
+                                          child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Icon(icon,
+                                                    size: 22, color: c.primary),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                    child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                      Text(title,
+                                                          style: theme.textTheme
+                                                              .titleSmall
+                                                              ?.copyWith(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold)),
+                                                      Text(description,
+                                                          style: theme.textTheme
+                                                              .bodyMedium
+                                                              ?.copyWith(
+                                                                  color: c
+                                                                      .onSurfaceVariant))
+                                                    ]))
+                                              ])),
+                                    const Divider(height: 32),
+                                    Text('Grátis',
+                                        style: theme.textTheme.titleMedium),
+                                    Text(
+                                        'Lançamentos, histórico e backup. Cinco categorias e quatro subcategorias prontas, uma subcategoria própria, um orçamento e duas metas. ' +
+                                            Plan.free.chartCount.toString() +
+                                            ' gráficos personalizáveis, 3 regras do Smart Sync e simulações de até 3 meses.',
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                                color: c.onSurfaceVariant)),
+                                    if (store.configured && !store.demo) ...[
+                                      const Divider(height: 32),
+                                      if (store.connected) ...[
+                                        Text(store.email ?? 'Conta Centavento',
+                                            style: theme.textTheme.titleSmall),
+                                        Wrap(spacing: 8, children: [
+                                          OutlinedButton(
+                                              onPressed: store.busy
+                                                  ? null
+                                                  : store.refresh,
+                                              child: Text(store.billing
+                                                  ? 'Restaurar compras'
+                                                  : 'Atualizar plano')),
+                                          TextButton(
+                                              onPressed: store.busy
+                                                  ? null
+                                                  : () => store.disconnect(),
+                                              child: const Text('Sair')),
+                                          TextButton(
+                                              onPressed:
+                                                  store.busy ? null : _delete,
+                                              child:
+                                                  const Text('Excluir conta')),
+                                        ]),
+                                      ],
+                                      const Text(
+                                          'A mesma conta libera o Plus em dispositivos compatíveis. A conexão não sincroniza o extrato.'),
+                                    ],
+                                    const SizedBox(height: 16),
+                                    Text(
+                                        'Os registros continuam disponíveis se o plano mudar. Consulte os termos de distribuição em Licenças e créditos.',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                                color: c.onSurfaceVariant)),
                                     const SizedBox(height: 12),
-                                    const Text(
-                                        'Entre com Google para ver os preços ou restaurar suas compras.'),
-                                  ],
-                                  for (final key in products)
-                                    _Offer(store, key),
-                                  if (store.canSimulate)
-                                    const Text(
-                                        'Preços de referência para o Brasil. As compras estão desativadas nesta prévia.'),
-                                ],
-                                const SizedBox(height: 16),
-                                const Text(
-                                    'Os registros continuam disponíveis se o plano mudar. Consulte os termos de distribuição em Licenças e créditos.'),
-                              ]);
+                                    Text(centaventoDeveloper,
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                                color: c.onSurfaceVariant))
+                                  ]));
                         })))));
   }
 }
 
+const _ink = Color(0xff072920);
+const _mint = Color(0xff80f8bd);
+TextStyle _display(Color color, double size) => TextStyle(
+    fontFamily: 'DMSans',
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -size * .035,
+    height: 1.14,
+    color: color);
+
+String? _price(PlayAccess store, String product) => store.canSimulate
+    ? const {
+        'mensal': r'R$ 7,90',
+        'anual': r'R$ 59,90',
+        lifeSku: r'R$ 129,90'
+      }[product]
+    : store.prices[product];
+
+// Só compara valores com formato e moeda reconhecíveis. A loja controla o preço exibido.
+int? _saving(PlayAccess store) {
+  int? cents(String id) {
+    final raw = _price(store, id);
+    if (raw == null) return null;
+    final match = RegExp(r'^R\$\s*(\d{1,6}),(\d{2})$').firstMatch(raw.trim());
+    return match == null
+        ? null
+        : int.parse(match[1]!) * 100 + int.parse(match[2]!);
+  }
+
+  final month = cents('mensal'), year = cents('anual');
+  if (month == null ||
+      year == null ||
+      month <= 0 ||
+      year <= 0 ||
+      year >= month * 12) return null;
+  final percentage = (month * 12 - year) * 100 ~/ (month * 12);
+  return percentage > 0 ? percentage : null;
+}
+
+class _Entrance extends StatelessWidget {
+  const _Entrance(
+      {required this.index, required this.enabled, required this.child});
+  final int index;
+  final bool enabled;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: 410 + index * 75),
+        child: child,
+        builder: (_, t, body) {
+          final progress =
+              Interval(.09 * index, 1, curve: Curves.easeOutCubic).transform(t);
+          return Opacity(
+              opacity: progress,
+              child: Transform.translate(
+                  offset: Offset(0, 14 * (1 - progress)), child: body));
+        });
+  }
+}
+
+class _PlusCover extends StatelessWidget {
+  const _PlusCover({required this.paid, required this.animate});
+  final bool paid, animate;
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, bounds) {
+      final compact = bounds.maxWidth < 312 ||
+          MediaQuery.textScalerOf(context).scale(18) > 22;
+      final height = compact ? 88.0 : 134.0;
+      return Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xff061d1c),
+                    Color(0xff073c34),
+                    Color(0xff05624e)
+                  ])),
+          child: Stack(alignment: Alignment.centerLeft, children: [
+            Positioned.fill(
+                child: ExcludeSemantics(
+                    child: RepaintBoundary(
+                        child: !animate
+                            ? CustomPaint(
+                                painter: _OrbitPainter(1, compact, height))
+                            : TweenAnimationBuilder<double>(
+                                key: ValueKey(paid),
+                                tween: Tween(begin: 0, end: 1),
+                                duration: const Duration(milliseconds: 1650),
+                                builder: (_, progress, child) => CustomPaint(
+                                    painter: _OrbitPainter(
+                                        progress, compact, height)))))),
+            Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, compact ? 16 : 126, 18),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                          padding: EdgeInsets.only(right: compact ? 58 : 0),
+                          child: Text(
+                              paid ? 'Seu plano é Plus' : 'Seu plano é Grátis',
+                              style: const TextStyle(
+                                  color: _mint,
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: .15))),
+                      const SizedBox(height: 8),
+                      Padding(
+                          padding: EdgeInsets.only(right: compact ? 58 : 0),
+                          child: Text('Centavento',
+                              style:
+                                  _display(Colors.white, compact ? 22 : 26))),
+                      const Text('Plus',
+                          style: TextStyle(
+                              fontFamily: 'InstrumentSerif',
+                              color: _mint,
+                              fontSize: 54,
+                              height: 1.02,
+                              letterSpacing: -1.6)),
+                      const SizedBox(height: 8),
+                      Text(
+                          paid
+                              ? 'Todos os recursos liberados.'
+                              : 'Mais gráficos, automações e personalização.',
+                          style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              height: 1.36,
+                              color: Color(0xffdaf7ed)))
+                    ]))
+          ]));
+    });
+  }
+}
+
+// Medalhão vetorial da marca. O brilho percorre a borda uma única vez.
+class _OrbitPainter extends CustomPainter {
+  const _OrbitPainter(this.progress, this.compact, this.diameter);
+  final double progress, diameter;
+  final bool compact;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = Curves.easeOutCubic.transform(progress);
+    final center = Offset(
+        size.width - (compact ? 44 : 73), compact ? 60 : size.height * .46);
+    final radius = diameter * .36;
+    final glow = Paint()
+      ..shader = const RadialGradient(
+              colors: [Color(0x8047eaaf), Color(0x0000ad83)])
+          .createShader(Rect.fromCircle(center: center, radius: radius * 2.4));
+    canvas.drawCircle(center, radius * 2.4, glow);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(-.46 + .13 * t);
+    for (int n = 0; n < 7; n++) {
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset.zero,
+              width: radius * (3.6 + n * .42),
+              height: radius * (1.85 + n * .24)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .8
+            ..color = _mint.withOpacity(.26 - n * .029));
+    }
+    canvas.restore();
+    canvas.save();
+    canvas.translate(center.dx, center.dy + (1 - t) * 12);
+    canvas.rotate(-.12 - (1 - t) * .28);
+    canvas.scale(radius / 50 * (.78 + .22 * t));
+    const rim = Rect.fromLTWH(-50, -50, 100, 100);
+    canvas.drawCircle(
+        const Offset(0, 6), 50, Paint()..color = const Color(0xff026553));
+    canvas.drawCircle(
+        Offset.zero,
+        50,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xfffeffdc),
+                Color(0xff90ffd1),
+                Color(0xff2ece97),
+                Color(0xffcfffc8)
+              ]).createShader(rim));
+    canvas.drawCircle(
+        Offset.zero,
+        44,
+        Paint()
+          ..color = const Color(0xff12775c)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .9);
+    canvas.drawCircle(
+        Offset.zero,
+        42,
+        Paint()
+          ..color = Colors.white.withOpacity(.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
+    canvas.save();
+    canvas.translate(-35, -35);
+    canvas.scale(.7);
+    final mark = Path()
+      ..moveTo(48, 94)
+      ..cubicTo(24, 92, 7, 74, 7, 50)
+      ..cubicTo(7, 25, 27, 6, 52, 6)
+      ..cubicTo(65, 6, 77, 11, 85, 20)
+      ..lineTo(72, 34)
+      ..cubicTo(67, 29, 60, 25, 52, 25)
+      ..cubicTo(37, 25, 27, 36, 27, 50)
+      ..cubicTo(27, 59, 31, 66, 38, 71)
+      ..lineTo(38, 64)
+      ..quadraticBezierTo(38, 62, 40, 62)
+      ..lineTo(48, 62)
+      ..close()
+      ..moveTo(53, 94)
+      ..lineTo(53, 54)
+      ..quadraticBezierTo(53, 52, 55, 52)
+      ..lineTo(65, 52)
+      ..quadraticBezierTo(67, 52, 67, 54)
+      ..lineTo(67, 91)
+      ..cubicTo(62, 93, 58, 94, 53, 94)
+      ..close()
+      ..moveTo(72, 89)
+      ..lineTo(72, 43)
+      ..quadraticBezierTo(72, 41, 74, 41)
+      ..lineTo(85, 41)
+      ..quadraticBezierTo(87, 41, 87, 43)
+      ..lineTo(87, 76)
+      ..cubicTo(83, 81, 78, 86, 72, 89)
+      ..close();
+    canvas.drawPath(mark, Paint()..color = const Color(0xff064d38));
+    canvas.restore();
+    canvas.save();
+    canvas.clipPath(Path()..addOval(rim));
+    final x = progress * 260 - 130;
+    canvas.drawRect(
+        rim,
+        Paint()
+          ..shader = LinearGradient(colors: [
+            Colors.white.withOpacity(0),
+            Colors.white.withOpacity(.48),
+            Colors.white.withOpacity(0)
+          ], begin: Alignment.topLeft, end: Alignment.bottomRight)
+              .createShader(Rect.fromLTWH(x - 27, -27, 54, 54)));
+    canvas.restore();
+    canvas.restore();
+    for (final (dx, dy, r) in [
+      (-.86, -1.03, 7.0),
+      (.9, -.85, 4.0),
+      (.61, 1.25, 6.0),
+      (-1.15, .66, 3.0)
+    ]) {
+      canvas.save();
+      canvas.translate(center.dx + dx * radius, center.dy + dy * radius);
+      canvas.scale(r * (1 + .38 * math.sin(progress * math.pi)));
+      final sparkle = Path()
+        ..moveTo(0, -1.3)
+        ..quadraticBezierTo(.1, -.12, 1, 0)
+        ..quadraticBezierTo(.1, .12, 0, 1.3)
+        ..quadraticBezierTo(-.1, .12, -1, 0)
+        ..quadraticBezierTo(-.1, -.12, 0, -1.3)
+        ..close();
+      canvas.drawPath(sparkle, Paint()..color = const Color(0xffffffdb));
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OrbitPainter old) =>
+      old.progress != progress ||
+      old.compact != compact ||
+      old.diameter != diameter;
+}
+
 class _Offer extends StatelessWidget {
-  const _Offer(this.store, this.product);
+  const _Offer(this.store, this.product, {required this.saving});
+  final int? saving;
   final PlayAccess store;
   final String product;
 
@@ -403,42 +734,181 @@ class _Offer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (name, reference, period) = switch (product) {
-      'mensal' => ('Mensal', r'R$ 7,90', 'por mês'),
-      'anual' => ('Anual', r'R$ 59,90', 'por ano'),
-      _ => ('Vitalício', r'R$ 129,90', 'pagamento único'),
-    };
-    final price = store.canSimulate ? reference : store.prices[product];
-    return Card.outlined(
-        margin: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(name, style: Theme.of(context).textTheme.titleMedium),
-                  if (price != null)
-                    Text(price + ' · ' + period)
-                  else if (!store.connected)
-                    Text(product == lifeSku
-                        ? 'Pagamento único'
-                        : product == 'anual'
-                            ? 'Renovação anual'
-                            : 'Renovação mensal')
-                  else
-                    Text(store.busy
-                        ? 'Consultando o Google Play…'
-                        : store.pending
-                            ? 'Aguardando confirmação do pagamento'
-                            : 'Indisponível no Google Play no momento.'),
-                  if (!store.canSimulate && price != null)
-                    FilledButton(
-                        onPressed: store.canBuy(product)
-                            ? () => _checkout(context, price)
-                            : null,
-                        child: Text(product == lifeSku
-                            ? 'Comprar acesso vitalício'
-                            : 'Assinar plano ' + name.toLowerCase()))
-                ])));
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final annual = product == 'anual', life = product == lifeSku;
+    final name = life
+        ? 'Vitalício'
+        : annual
+            ? 'Anual'
+            : 'Mensal';
+    final period = life
+        ? 'pagamento único'
+        : annual
+            ? 'por ano'
+            : 'por mês';
+    final action = life
+        ? 'Comprar acesso vitalício'
+        : 'Assinar plano ' + name.toLowerCase();
+    final label = life
+        ? 'Pagamento único'
+        : annual
+            ? 'Renovação anual'
+            : 'Renovação mensal';
+    final icon = life
+        ? Icons.all_inclusive_rounded
+        : annual
+            ? Icons.auto_awesome_rounded
+            : Icons.today_rounded;
+    final price = _price(store, product);
+    final canOrder =
+        price != null && !store.canSimulate && store.canBuy(product);
+    final fg = annual ? _ink : c.onSurface;
+    final accent = annual ? const Color(0xff084c39) : c.primary;
+    final secondary = annual ? const Color(0xff15523f) : c.onSurfaceVariant;
+    final shape = BorderRadius.circular(22);
+    return Container(
+        key: ValueKey('plus-' + product),
+        margin: const EdgeInsets.only(top: 12),
+        decoration: BoxDecoration(
+            borderRadius: shape,
+            boxShadow: annual
+                ? [
+                    BoxShadow(
+                        color: const Color(0xff19b681).withOpacity(.17),
+                        offset: const Offset(0, 6),
+                        blurRadius: 16)
+                  ]
+                : null),
+        child: Material(
+            color: Colors.transparent,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: shape,
+            child: Ink(
+                decoration: BoxDecoration(
+                    borderRadius: shape,
+                    color: annual ? null : c.surfaceContainerLow,
+                    gradient: annual
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                                Color(0xffcbfadc),
+                                Color(0xff89f2c0),
+                                Color(0xff62dfb2)
+                              ])
+                        : null,
+                    border: Border.all(
+                        color: annual
+                            ? const Color(0xff4ed9a4)
+                            : c.outlineVariant.withOpacity(.82),
+                        width: 1.2)),
+                child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(icon, color: accent, size: 21),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                      child:
+                                          Text(name, style: _display(fg, 18))),
+                                ]),
+                                if (annual && saving != null)
+                                  Semantics(
+                                      label:
+                                          'Economize $saving% em comparação com doze mensalidades',
+                                      excludeSemantics: true,
+                                      child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                              color: _ink,
+                                              borderRadius:
+                                                  BorderRadius.circular(30)),
+                                          child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5),
+                                              child: Text('Economize $saving%',
+                                                  style: const TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 12,
+                                                      color: _mint))))),
+                              ]),
+                          const SizedBox(height: 9),
+                          if (price != null) ...[
+                            Wrap(
+                                spacing: 8,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(price,
+                                      style: _display(fg, annual ? 36 : 32)
+                                          .copyWith(fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ])),
+                                  Text(period,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                              color: secondary,
+                                              fontWeight: FontWeight.w600)),
+                                ]),
+                            if (annual && saving != null)
+                              Text('Em relação a 12 mensalidades.',
+                                  style: theme.textTheme.bodySmall
+                                      ?.copyWith(color: secondary)),
+                            if (!store.canSimulate) ...[
+                              const SizedBox(height: 12),
+                              FilledButton(
+                                  style: FilledButton.styleFrom(
+                                      backgroundColor:
+                                          annual ? _ink : c.primaryContainer,
+                                      foregroundColor:
+                                          annual ? _mint : c.onPrimaryContainer,
+                                      disabledForegroundColor: secondary,
+                                      disabledBackgroundColor:
+                                          fg.withOpacity(.08),
+                                      minimumSize: const Size(48, 48),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 11, horizontal: 14),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(15))),
+                                  onPressed: canOrder
+                                      ? () => _checkout(context, price)
+                                      : null,
+                                  child: Row(children: [
+                                    Expanded(
+                                        child: Text(action,
+                                            style: const TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.bold))),
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.arrow_forward_rounded,
+                                        size: 20)
+                                  ])),
+                            ],
+                          ] else
+                            Text(
+                                !store.connected
+                                    ? label
+                                    : store.busy
+                                        ? 'Consultando o Google Play…'
+                                        : store.pending
+                                            ? 'Aguardando confirmação do pagamento'
+                                            : 'Indisponível no Google Play no momento.',
+                                style: theme.textTheme.bodyMedium
+                                    ?.copyWith(color: secondary)),
+                        ])))));
   }
 }
