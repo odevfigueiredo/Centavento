@@ -55,6 +55,7 @@ void main() {
     String wallet = '0',
     TransactionSpecialType? type = upcoming,
     String? paired,
+    String? goal,
   }) async {
     await database.into(database.transactions).insert(
         TransactionsCompanion.insert(
@@ -69,8 +70,52 @@ void main() {
             type: Value(type),
             income: Value(amount > 0),
             pairedTransactionFk: Value(paired),
+            objectiveFk: Value(goal),
             walletFk: Value(wallet)));
   }
+
+  test(
+      'Por vir geral inclui hoje e os próximos meses sem atrasos ou itens pagos',
+      () async {
+    await add(DateTime(2026, 12, 14), -55);
+    await add(DateTime(2026, 12, 15), -10);
+    await add(DateTime(2026, 12, 20), -30, paid: true);
+    await add(DateTime(2027, 1, 2), -20, skipped: true);
+    await add(DateTime(2027, 2, 2), -70);
+    final upcoming = await data.schedule(PanelKind.Upcoming);
+    expect(upcoming['value'], contains('80,00'));
+    expect(upcoming['rows'], hasLength(2));
+    expect(upcoming['until'], '2026-12-16');
+  });
+
+  test('Metas considera só pagamentos vinculados e esconde metas arquivadas',
+      () async {
+    for (final id in ['viagem', 'obra', 'reserva']) {
+      await database.into(database.objectives).insert(
+          ObjectivesCompanion.insert(
+              objectivePk: Value(id),
+              type: const Value(ObjectiveType.goal),
+              name: id,
+              order: 0,
+              income: Value(id != 'obra'),
+              amount: 500,
+              archived: Value(id == 'reserva')));
+    }
+    await add(now, 320, paid: true, goal: 'viagem', type: null);
+    await add(now, 100, goal: 'viagem');
+    await add(now, 90, paid: true, type: null);
+    await add(now, -700, paid: true, goal: 'obra', type: null);
+    final trip = await data.goal('viagem');
+    expect(trip['progress'], 64);
+    expect(trip['value'], contains('320,00'));
+    expect(trip['note'], contains('180,00'));
+    expect(trip.toString(), isNot(contains('Nunca expor')));
+    final done = await data.goal('obra');
+    expect(done['progress'], 100);
+    expect(done['note'], 'Meta atingida');
+    expect(await data.goal('reserva'), {'missing': true});
+    expect(await data.goal('excluida'), {'missing': true});
+  });
 
   test(
       'Por vir crosses December, excludes settled and skipped items and prepares February',

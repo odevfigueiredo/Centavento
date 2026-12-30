@@ -8,8 +8,10 @@ import 'account_flow.dart';
 import 'scheduled_period.dart';
 
 enum PanelKind {
-  Quick('Novo lançamento', 'Quick entry'),
   Balance('Saldo da conta', 'Account balance'),
+  Upcoming('Por vir', 'Upcoming'),
+  Goal('Metas', 'Goals'),
+  Quick('Novo lançamento', 'Quick entry'),
   Budget('Orçamento', 'Budget'),
   Due('Vencimentos', 'Bills due'),
   Flow('Fluxo do mês', 'Monthly flow'),
@@ -20,6 +22,7 @@ enum PanelKind {
 
   const PanelKind(this.pt, this.en);
   final String pt, en;
+  bool get requiresPlus => this != Balance;
   bool get account =>
       this == Quick || this == Balance || this == Today || this == Flow;
 }
@@ -34,6 +37,7 @@ Future<List<Transaction>> widgetSchedule(
     FinanceDatabase db, PanelKind kind, DateTime now) async {
   final day = DateTime(now.year, now.month, now.day);
   final (overdue, window) = switch (kind) {
+    PanelKind.Upcoming => (false, ScheduledPeriod.total.window(day)),
     PanelKind.Next => (false, ScheduledPeriod.monthly.window(day)),
     PanelKind.Late => (true, ScheduledPeriod.total.window(day)),
     PanelKind.Due => (null, ScheduledWindow.billsDue(day)),
@@ -114,6 +118,46 @@ class WidgetData {
           'amount': money(wallet, flow.expense.abs()),
           'tone': 'out'
         }
+      ]
+    };
+  }
+
+  late final goals = db
+      .watchAllObjectives(objectiveType: ObjectiveType.goal, hideArchived: true)
+      .first;
+
+  Future<PanelData> goal(String ref) async {
+    final goal = (await goals).where((g) => g.objectivePk == ref).firstOrNull;
+    final primary = wallets.indexedByPk[appStateSettings['selectedWalletPk']];
+    if (goal == null ||
+        primary == null ||
+        wallets.indexedByPk[goal.walletFk] == null) {
+      return {'missing': true};
+    }
+    final target = objectiveAmountToPrimaryCurrency(wallets, goal);
+    final sum = await db.watchTotalTowardsObjective(wallets, goal).first ?? 0;
+    final total = goal.income ? sum : -sum;
+    if (!target.isFinite || target <= 0 || !total.isFinite) {
+      return {'title': goal.name, 'value': tr('Ver meta', 'View goal')};
+    }
+    final done = total >= target;
+    final percent = (100 * total / target).floor().clamp(0, 100);
+    return {
+      'title': goal.name,
+      'value': money(primary, total),
+      'progress': percent,
+      'note': done
+          ? tr('Meta atingida', 'Goal reached')
+          : '$percent% · ' +
+              tr('Faltam ', 'Remaining ') +
+              money(primary, target - total),
+      'rows': [
+        {'name': tr('Objetivo', 'Target'), 'amount': money(primary, target)},
+        if (goal.endDate != null)
+          {
+            'name': tr('Prazo', 'Deadline'),
+            'amount': DateFormat.yMMMd(locale).format(goal.endDate!)
+          },
       ]
     };
   }

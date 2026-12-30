@@ -7,7 +7,7 @@
 <p align="center">Manage your finances offline on Android, Windows and Linux.</p>
 
 <p align="center">
-  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-24">Release 1.0 (24)</a> ·
+  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-26">Release 1.0 (26)</a> ·
   <a href="docs/FONTE_ANDROID.md">Technical guide</a> ·
   <a href="apresentacao/GALERIA.md">Gallery</a> ·
   <a href="apresentacao/GALERIA.md#auditoria-visual">Visual audit (PT)</a> ·
@@ -19,10 +19,10 @@
 
 - Track accounts, transactions, budgets and goals without signing up.
 - On Android, review Smart Sync suggestions before saving transactions.
-- Pick from [nine Android widgets](apresentacao/GALERIA.md#widgets-do-android) that follow the app accent and show next month’s entries, overdue items and today’s spending.
+- Track your balance on the home screen. Plus offers [11 Android widgets](apresentacao/GALERIA.md#widgets-do-android) in three sizes each, with custom icons, fonts and colors.
 - Optionally connect your devices to a private server for sync and browser access.
 
-> **Android upgrade** — Version 1.0 (24) is for closed testing on Google Play. Before uninstalling, export a full SQLite backup and your attachments. Check that the files are saved outside the app. [Source and build settings](COMPILACAO.json).
+> **Android upgrade** — Version 1.0 (26) is for closed testing on Google Play. Before uninstalling, export a full SQLite backup and your attachments. Check that the files are saved outside the app. [Source and build settings](COMPILACAO.json).
 
 [GPL-3.0 license](LICENSE) · [Credits and dependencies](NOTICE.md)
 

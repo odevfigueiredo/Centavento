@@ -17,4 +17,8 @@
     <string name="cv_late_demo" formatted="false">2 pendentes</string>
     <string name="cv_today">Gastos de hoje</string>
     <string name="cv_today_demo" formatted="false">R$ 72,50</string>
+    <string name="cv_goal">Metas</string>
+    <string name="cv_goal_demo" formatted="false">64%  ·  R$ 3.840</string>
+    <string name="cv_upcoming">Por vir</string>
+    <string name="cv_upcoming_demo" formatted="false">3 pendentes  ·  R$ 486,90</string>
 </resources>

@@ -1,4 +1,11 @@
-import 'package:budget/lume/play_access.dart' show appearanceValue;
+import 'package:budget/lume/play_access.dart'
+    show appearanceValue, playAccess, Plan;
+import 'package:budget/pages/premiumPage.dart' show showPlans;
+import 'package:budget/pages/objectivePage.dart';
+import 'package:budget/pages/objectivesListPage.dart';
+import 'widget_style.dart';
+import 'widget_grid.dart';
+import 'widget_designer.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -35,20 +42,38 @@ class _Panel {
   _Panel(Map value)
       : id = value['id'] as int,
         kind = PanelKind.values.byName(value['kind'] as String),
+        grid = value['grid'] as String? ?? '',
+        style = value['style'] is Map && (value['style'] as Map).isNotEmpty
+            ? WidgetStyle.from(value['style'])
+            : (WidgetStyle()
+              ..palette = defaultPanelPalette(
+                  PanelKind.values.byName(value['kind'] as String))),
         show = value['show'] == true,
         configured = value['configured'] == true,
         ref = value['ref'] as String,
         quick = value['quick'] as String;
   final int id;
   final PanelKind kind;
+  final WidgetStyle style;
   final bool show, configured;
-  final String ref, quick;
+  final String ref, quick, grid;
+  bool get allowed =>
+      grid.isEmpty ? _allowed(kind) : canPinGrid(kind, grid, plus: _hasPlus);
 }
 
 Future<List<_Panel>> _installed() async {
   final values = await panelChannel.invokeListMethod<Map>('list');
   return [for (final value in values ?? const <Map>[]) _Panel(value)];
 }
+
+bool get _hasPlus => playAccess.plan == Plan.plus;
+bool _allowed(PanelKind kind) => !kind.requiresPlus || _hasPlus;
+Future<void> _plans(BuildContext context) => showPlans(
+    context,
+    _copy(
+        context,
+        'Com o Plus, personalize o Saldo e use todos os widgets na tela inicial.',
+        'Get Plus to customize Balance and use every home screen widget.'));
 
 bool get _locked => appStateSettings['requireAuth'] == true;
 bool _canTransfer(AllWallets wallets) =>
@@ -76,7 +101,7 @@ Map<String, Object> widgetPalette(BuildContext context) {
     'soft': readable(theme.colorScheme.onSurfaceVariant),
     'in': readable(getColor(context, 'incomeAmount')),
     'out': readable(getColor(context, 'expenseAmount')),
-    'border': appearanceValue(appStateSettings,'lumeSurfaceLines') != false,
+    'border': appearanceValue(appStateSettings, 'lumeSurfaceLines') != false,
   };
 }
 
@@ -106,10 +131,12 @@ class _AndroidPanelsState extends State<AndroidPanels>
       if (call.method == 'changed') panelsChanged.value++;
     });
     smartSync.addListener(_queue);
+    playAccess.addListener(_queue);
     final tables = {
       database.transactions.actualTableName,
       database.wallets.actualTableName,
       database.budgets.actualTableName,
+      database.objectives.actualTableName,
       database.categories.actualTableName
     };
     changes = database.tableUpdates().listen((events) {
@@ -160,6 +187,7 @@ class _AndroidPanelsState extends State<AndroidPanels>
       changes?.cancel();
       panelsChanged.removeListener(_queue);
       smartSync.removeListener(_queue);
+      playAccess.removeListener(_queue);
       WidgetsBinding.instance.removeObserver(this);
       panelChannel.setMethodCallHandler(null);
     }
@@ -176,8 +204,12 @@ class _AndroidPanelsState extends State<AndroidPanels>
     try {
       final locale = Localizations.localeOf(context).toString();
       final theme = widgetPalette(context);
-      await panelChannel.invokeMethod<void>(
-          'theme', {'theme': jsonEncode(theme), 'locked': _locked});
+      await panelChannel.invokeMethod<void>('theme', {
+        'theme': jsonEncode(theme),
+        'locked': _locked,
+        'plusUntil': playAccess.widgetPlusUntil,
+        'primary': appStateSettings['selectedWalletPk']
+      });
       final panels = await _installed();
       if (!mounted || panels.isEmpty) return;
       final wallets = await database.watchAllWalletsIndexed().first;
@@ -189,6 +221,7 @@ class _AndroidPanelsState extends State<AndroidPanels>
       final cache = <(PanelKind, String), PanelData>{};
       for (final p in panels) {
         if (!mounted) return;
+        if (!p.allowed) continue;
         if (p.kind != PanelKind.Quick && (_locked || !p.show)) continue;
         final key = (p.kind, p.ref);
         PanelData summary;
@@ -239,18 +272,25 @@ class _AndroidPanelsState extends State<AndroidPanels>
           'note': data.tr('Revisar', 'Review') + ' · ' + data.updated,
           'until': widgetDate(data.tomorrow)
         };
+      case PanelKind.Upcoming:
       case PanelKind.Next:
       case PanelKind.Late:
       case PanelKind.Due:
         return data.schedule(p.kind);
       case PanelKind.Budget:
         return data.budget(p.ref);
+      case PanelKind.Goal:
+        return data.goal(p.ref);
       default:
         return data.account(p.kind, p.ref);
     }
   }
 
   Future<void> _open(_Panel p, Map action, WidgetData data) async {
+    if (!p.allowed) {
+      unawaited(_plans(context));
+      return;
+    }
     final tap = action['tap'] as String;
     final wallets = data.wallets;
     final wallet = wallets.indexedByPk[
@@ -293,6 +333,13 @@ class _AndroidPanelsState extends State<AndroidPanels>
           return;
         }
         open(BudgetPage(budgetPk: p.ref, dateForRange: data.now));
+      case PanelKind.Goal:
+        if (!(await data.goals).any((g) => g.objectivePk == p.ref)) {
+          settings();
+          return;
+        }
+        open(ObjectivePage(objectivePk: p.ref));
+      case PanelKind.Upcoming:
       case PanelKind.Next:
       case PanelKind.Late:
       case PanelKind.Due:

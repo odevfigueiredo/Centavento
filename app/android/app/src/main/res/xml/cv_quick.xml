@@ -4,7 +4,7 @@
     android:targetCellWidth="4" android:targetCellHeight="1"
     android:resizeMode="horizontal"
     android:initialLayout="@layout/cv_preview_quick"
-    android:previewLayout="@layout/cv_preview_quick"
-    android:previewImage="@drawable/cv_quick"
+    android:previewLayout="@layout/cv_sample_quick_4x1"
+    android:previewImage="@drawable/cv_sample_quick_4x1"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

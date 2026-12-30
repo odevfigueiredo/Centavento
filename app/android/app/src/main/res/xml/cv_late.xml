@@ -4,7 +4,7 @@
     android:targetCellWidth="3" android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:initialLayout="@layout/cv_preview_late"
-    android:previewLayout="@layout/cv_preview_late"
-    android:previewImage="@drawable/cv_late"
+    android:previewLayout="@layout/cv_sample_late_3x2"
+    android:previewImage="@drawable/cv_sample_late_3x2"
     android:updatePeriodMillis="3600000"
     android:widgetCategory="home_screen" />

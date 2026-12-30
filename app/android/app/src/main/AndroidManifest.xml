@@ -163,7 +163,25 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        <receiver android:name=".QuickWidget" android:label="@string/cv_quick" android:exported="false">
+        <receiver android:name=".WidgetExpiry" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".GoalWidget" android:label="@string/cv_goal" android:exported="false" android:enabled="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_goal" />
+        </receiver>
+        <receiver android:name=".UpcomingWidget" android:label="@string/cv_upcoming" android:exported="false" android:enabled="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_upcoming" />
+        </receiver>
+        <receiver android:name=".QuickWidget" android:label="@string/cv_quick" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -175,47 +193,135 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_balance" />
         </receiver>
-        <receiver android:name=".BudgetWidget" android:label="@string/cv_budget" android:exported="false">
+        <receiver android:name=".BudgetWidget" android:label="@string/cv_budget" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_budget" />
         </receiver>
-        <receiver android:name=".DueWidget" android:label="@string/cv_due" android:exported="false">
+        <receiver android:name=".DueWidget" android:label="@string/cv_due" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_due" />
         </receiver>
-        <receiver android:name=".FlowWidget" android:label="@string/cv_flow" android:exported="false">
+        <receiver android:name=".FlowWidget" android:label="@string/cv_flow" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_flow" />
         </receiver>
-        <receiver android:name=".ReviewWidget" android:label="@string/cv_review" android:exported="false">
+        <receiver android:name=".ReviewWidget" android:label="@string/cv_review" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_review" />
         </receiver>
-        <receiver android:name=".NextWidget" android:label="@string/cv_next" android:exported="false">
+        <receiver android:name=".NextWidget" android:label="@string/cv_next" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_next" />
         </receiver>
-        <receiver android:name=".LateWidget" android:label="@string/cv_late" android:exported="false">
+        <receiver android:name=".LateWidget" android:label="@string/cv_late" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_late" />
         </receiver>
-        <receiver android:name=".TodayWidget" android:label="@string/cv_today" android:exported="false">
+        <receiver android:name=".TodayWidget" android:label="@string/cv_today" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_today" />
+        </receiver>
+        <receiver android:name=".BalanceWidget2x1" android:label="@string/cv_balance" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_balance_2x1" />
+        </receiver>
+        <receiver android:name=".BalanceWidget4x3" android:label="@string/cv_balance" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_balance_4x3" />
+        </receiver>
+        <receiver android:name=".GoalWidget4x2" android:label="@string/cv_goal" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_goal_4x2" />
+        </receiver>
+        <receiver android:name=".GoalWidget4x3" android:label="@string/cv_goal" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_goal_4x3" />
+        </receiver>
+        <receiver android:name=".BudgetWidget4x2" android:label="@string/cv_budget" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_budget_4x2" />
+        </receiver>
+        <receiver android:name=".BudgetWidget4x3" android:label="@string/cv_budget" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_budget_4x3" />
+        </receiver>
+        <receiver android:name=".UpcomingWidget2x2" android:label="@string/cv_upcoming" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_upcoming_2x2" />
+        </receiver>
+        <receiver android:name=".UpcomingWidget4x2" android:label="@string/cv_upcoming" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_upcoming_4x2" />
+        </receiver>
+        <receiver android:name=".NextWidget2x2" android:label="@string/cv_next" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_next_2x2" />
+        </receiver>
+        <receiver android:name=".NextWidget4x2" android:label="@string/cv_next" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_next_4x2" />
+        </receiver>
+        <receiver android:name=".LateWidget2x1" android:label="@string/cv_late" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_late_2x1" />
+        </receiver>
+        <receiver android:name=".LateWidget4x3" android:label="@string/cv_late" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_late_4x3" />
+        </receiver>
+        <receiver android:name=".TodayWidget2x1" android:label="@string/cv_today" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_today_2x1" />
+        </receiver>
+        <receiver android:name=".TodayWidget4x2" android:label="@string/cv_today" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_today_4x2" />
+        </receiver>
+        <receiver android:name=".DueWidget3x2" android:label="@string/cv_due" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_due_3x2" />
+        </receiver>
+        <receiver android:name=".DueWidget4x2" android:label="@string/cv_due" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_due_4x2" />
+        </receiver>
+        <receiver android:name=".ReviewWidget2x1" android:label="@string/cv_review" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_review_2x1" />
+        </receiver>
+        <receiver android:name=".ReviewWidget4x2" android:label="@string/cv_review" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_review_4x2" />
+        </receiver>
+        <receiver android:name=".QuickWidget1x1" android:label="@string/cv_quick" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_quick_1x1" />
+        </receiver>
+        <receiver android:name=".QuickWidget2x1" android:label="@string/cv_quick" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_quick_2x1" />
+        </receiver>
+        <receiver android:name=".FlowWidget3x2" android:label="@string/cv_flow" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_flow_3x2" />
+        </receiver>
+        <receiver android:name=".FlowWidget4x3" android:label="@string/cv_flow" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_flow_4x3" />
         </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

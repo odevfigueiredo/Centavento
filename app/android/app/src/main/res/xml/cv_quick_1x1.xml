@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="48dp" android:minHeight="48dp"
+    android:minResizeWidth="48dp" android:minResizeHeight="48dp"
+    android:targetCellWidth="1" android:targetCellHeight="1"
+    android:resizeMode="horizontal"
+    android:initialLayout="@layout/cv_preview_quick_strip"
+    android:previewLayout="@layout/cv_sample_quick_1x1"
+    android:previewImage="@drawable/cv_sample_quick_1x1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

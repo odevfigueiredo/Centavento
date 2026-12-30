@@ -51,10 +51,10 @@ List<Widget>? getChangelogPointsWidgets(
     if (hasAndroidPanels)
       (
         Icons.widgets_outlined,
-        copy('Nove widgets do Android', 'Nine Android widgets'),
+        copy('Widgets da tela inicial', 'Home screen widgets'),
         copy(
-          'Veja o próximo mês, os atrasados e os gastos de hoje na tela inicial. Escolha os widgets em Configurações → Utilitários. Eles acompanham a cor do app.',
-          'See next month, overdue entries and today’s spending on your home screen. Pick widgets in Settings → Utilities. They follow your app accent.',
+          'Acompanhe o Saldo no Grátis. Com o Plus, escolha também Metas, Por vir e Orçamento e ajuste ícones, fontes e cores em Configurações → Utilitários.',
+          'Track your balance for free. Plus also includes Goals, Upcoming and Budget, with custom icons, fonts and colors in Settings → Utilities.',
         ),
       ),
     if (supportsSmartSync &&

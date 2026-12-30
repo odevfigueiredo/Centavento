@@ -339,6 +339,11 @@ class _PremiumPageState extends State<PremiumPage> {
                                     const SizedBox(height: 8),
                                     for (final (icon, title, description) in [
                                       (
+                                        Icons.widgets_outlined,
+                                        'Widgets personalizados',
+                                        'Tenha Metas, Por vir, Orçamento e mais na tela inicial. Compare três tamanhos por widget e escolha ícones, fontes e cores.'
+                                      ),
+                                      (
                                         Icons.category_outlined,
                                         'Organização sem limites',
                                         'Crie categorias, subcategorias, orçamentos e metas à vontade.'

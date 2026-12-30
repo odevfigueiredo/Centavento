@@ -3,28 +3,6 @@ part of 'android_widgets.dart';
 String _copy(BuildContext context, String pt, String en) =>
     Localizations.localeOf(context).languageCode == 'en' ? en : pt;
 String _label(BuildContext context, PanelKind k) => _copy(context, k.pt, k.en);
-const _icons = {
-  PanelKind.Quick: Icons.add_rounded,
-  PanelKind.Balance: Icons.account_balance_wallet_outlined,
-  PanelKind.Budget: Icons.pie_chart_outline,
-  PanelKind.Due: Icons.today_outlined,
-  PanelKind.Flow: Icons.bar_chart_rounded,
-  PanelKind.Review: Icons.inbox_outlined,
-  PanelKind.Next: Icons.date_range_outlined,
-  PanelKind.Late: Icons.error_outline,
-  PanelKind.Today: Icons.receipt_long_outlined,
-};
-const _sizes = {
-  PanelKind.Quick: '1×1 – 4×1',
-  PanelKind.Balance: '2×1 – 4×2',
-  PanelKind.Budget: '2×2 – 4×2',
-  PanelKind.Due: '3×2 – 4×3',
-  PanelKind.Flow: '3×2 – 5×2',
-  PanelKind.Review: '2×1 – 4×1',
-  PanelKind.Next: '2×2 – 4×3',
-  PanelKind.Late: '2×1 – 4×3',
-  PanelKind.Today: '2×1 – 4×2',
-};
 
 class WidgetSettingsPage extends StatefulWidget {
   const WidgetSettingsPage({super.key});
@@ -40,12 +18,14 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     panelsChanged.addListener(_load);
+    playAccess.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
     panelsChanged.removeListener(_load);
+    playAccess.removeListener(_load);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -66,12 +46,13 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
     }
   }
 
-  Future<void> _pin(PanelKind kind) async {
+  Future<void> _pin(PanelKind kind, String grid) async {
+    if (!canPinGrid(kind, grid, plus: _hasPlus)) return _plans(context);
     var accepted = false;
     try {
-      accepted =
-          await panelChannel.invokeMethod<bool>('pin', {'kind': kind.name}) ??
-              false;
+      accepted = await panelChannel
+              .invokeMethod<bool>('pin', {'kind': kind.name, 'grid': grid}) ??
+          false;
     } on PlatformException {
       accepted = false;
     } on MissingPluginException {
@@ -95,7 +76,70 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    String t(String pt, String en) => _copy(context, pt, en);
     final wallets = context.watch<AllWallets>();
+    final plus = _hasPlus;
+    final colors = theme.colorScheme;
+    Widget tile(_Panel p) {
+      final kind = p.kind;
+      final locked = !p.allowed;
+      final style = plus ? p.style : WidgetStyle();
+      final palette = style.palette;
+      final subtitle = [
+        if (p.grid.isNotEmpty) gridLabel(p.grid),
+        '#${p.id}',
+        if (!locked && kind.account && wallets.indexedByPk[p.ref] != null)
+          wallets.indexedByPk[p.ref]!.name,
+        if (locked)
+          t('Pausado', 'Paused')
+        else if (!p.configured)
+          t('Configurar', 'Set up')
+        else if (kind != PanelKind.Quick)
+          p.show && !_locked ? t('Visível', 'Visible') : t('Oculto', 'Hidden'),
+      ].join(' · ');
+      return Card(
+          elevation: 0,
+          margin: const EdgeInsets.only(bottom: 8),
+          color: colors.surfaceContainerLow,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(15),
+                      gradient: LinearGradient(
+                          begin: Alignment.bottomLeft,
+                          end: Alignment.topRight,
+                          colors: [Color(palette.start), Color(palette.end)])),
+                  child: Icon(style.icon(kind), color: palette.accent)),
+              title: Text(_label(context, kind),
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700)),
+              subtitle: Text(subtitle),
+              trailing: locked
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(16)),
+                      child: Text('Plus',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.onPrimaryContainer,
+                              fontWeight: FontWeight.bold)))
+                  : Icon(Icons.tune_rounded, color: colors.primary),
+              onTap: () async {
+                if (!p.allowed) return _plans(context);
+                await pushRoute(context, _ConfigurePanel(panel: p));
+                if (mounted) await _load();
+              }));
+    }
+
     return Scaffold(
       appBar: AppBar(
           title: Text(_copy(context, 'Widgets do Android', 'Android widgets'))),
@@ -106,60 +150,136 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: [
-                    Text(_copy(
-                        context,
-                        'Os widgets acompanham a cor de destaque do app. Toque em um deles na tela inicial para escolher quais dados mostrar.',
-                        'Widgets follow the app accent. Tap one on the home screen to choose what to show.')),
+                    Text(t('Escolha um widget', 'Choose a widget'),
+                        style: theme.textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Text(
+                        plus
+                            ? t('Compare os tamanhos antes de adicionar. As prévias usam dados fictícios.',
+                                'Compare sizes before adding. All previews use sample data.')
+                            : t('O Saldo da conta principal é grátis. Confira as prévias do Plus com dados fictícios.',
+                                'Balance is free for your main account. Explore Plus previews with sample data.'),
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: colors.onSurfaceVariant)),
                     if (_locked)
                       Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(_copy(
-                              context,
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(t(
                               'O bloqueio do app mantém os dados ocultos.',
                               'App lock keeps your data hidden.'))),
                     if (installed.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      Text(
-                          _copy(context, 'Na tela inicial',
-                              'On your home screen'),
+                      const SizedBox(height: 22),
+                      Text(t('Na tela inicial', 'On your home screen'),
                           style: theme.textTheme.titleMedium),
-                      for (final p in installed)
-                        ListTile(
-                            leading: Icon(_icons[p.kind],
-                                color: theme.colorScheme.primary),
-                            title: Text(_label(context, p.kind)),
-                            subtitle: Text([
-                              '#${p.id}',
-                              if (p.kind.account &&
-                                  wallets.indexedByPk[p.ref] != null)
-                                wallets.indexedByPk[p.ref]!.name,
-                              if (!p.configured && p.kind != PanelKind.Quick)
-                                _copy(context, 'Configurar', 'Set up')
-                              else if (p.kind != PanelKind.Quick)
-                                p.show && !_locked
-                                    ? _copy(context, 'Visível', 'Visible')
-                                    : _copy(context, 'Oculto', 'Hidden')
-                            ].join(' · ')),
-                            trailing: const Icon(Icons.tune),
-                            onTap: () async {
-                              await pushRoute(
-                                  context, _ConfigurePanel(panel: p));
-                              if (mounted) await _load();
-                            }),
+                      const SizedBox(height: 10),
+                      for (final p in installed) tile(p),
                     ],
-                    const SizedBox(height: 24),
-                    Text(_copy(context, 'Adicionar widget', 'Add a widget'),
-                        style: theme.textTheme.titleMedium),
-                    for (final kind in PanelKind.values)
-                      ListTile(
-                          leading: Icon(_icons[kind],
-                              color: theme.colorScheme.primary),
-                          title: Text(_label(context, kind)),
-                          subtitle: Text(_sizes[kind]!),
-                          trailing: const Icon(Icons.add_circle_outline),
-                          onTap: () => _pin(kind)),
+                    const SizedBox(height: 22),
+                    _GalleryPanel(
+                        key: const ValueKey(PanelKind.Balance),
+                        kind: PanelKind.Balance,
+                        plus: plus,
+                        onPin: _pin),
+                    const SizedBox(height: 18),
+                    Text(t('Widgets do Plus', 'Plus widgets'),
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 12),
+                    for (final k
+                        in PanelKind.values.where((k) => k.requiresPlus))
+                      _GalleryPanel(
+                          key: ValueKey(k), kind: k, plus: plus, onPin: _pin),
                   ]))),
     );
+  }
+}
+
+class _GalleryPanel extends StatefulWidget {
+  const _GalleryPanel(
+      {super.key, required this.kind, required this.plus, required this.onPin});
+  final PanelKind kind;
+  final bool plus;
+  final Future<void> Function(PanelKind, String) onPin;
+  @override
+  State<_GalleryPanel> createState() => _GalleryPanelState();
+}
+
+class _GalleryPanelState extends State<_GalleryPanel> {
+  late final sizes = widgetGrids[widget.kind]!;
+  late String grid = sizes[1];
+  @override
+  Widget build(BuildContext context) {
+    final kind = widget.kind;
+    final locked = !widget.plus && kind.requiresPlus;
+    final free = !widget.plus && !kind.requiresPlus;
+    final current = free ? balanceGrid : grid;
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    String t(String pt, String en) => _copy(context, pt, en);
+    final style = WidgetStyle()..palette = defaultPanelPalette(kind);
+    return Card(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+            side: BorderSide(color: c.outlineVariant.withOpacity(.52))),
+        elevation: 0,
+        color: c.surfaceContainerLow,
+        margin: const EdgeInsets.only(bottom: 14),
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                      padding:
+                          const EdgeInsets.only(left: 5, right: 5, bottom: 12),
+                      child: Row(children: [
+                        Expanded(
+                            child: Text(_label(context, kind),
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold))),
+                        const SizedBox(width: 6),
+                        if (locked)
+                          const Icon(Icons.lock_outline_rounded, size: 17),
+                        const SizedBox(width: 4),
+                        Text(free ? gridLabel(current) : 'Plus',
+                            style: theme.textTheme.labelLarge
+                                ?.copyWith(color: c.primary))
+                      ])),
+                  PanelSample(kind: kind, style: style, grid: current),
+                  if (!free) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          for (final size in sizes)
+                            ChoiceChip(
+                                key: ValueKey('${kind.name}-$size'),
+                                showCheckmark: false,
+                                label: Text(gridLabel(size)),
+                                selected: grid == size,
+                                onSelected: (_) => setState(() => grid = size)),
+                        ]),
+                  ],
+                  const SizedBox(height: 6),
+                  if (locked)
+                    TextButton.icon(
+                        onPressed: () => _plans(context),
+                        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                        label: Text(t('Conhecer o Plus', 'Explore Plus')))
+                  else
+                    FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48)),
+                        onPressed: () => widget.onPin(kind, current),
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                        label: Text(
+                            t('Adicionar', 'Add') +
+                                '  ·  ' +
+                                gridLabel(current),
+                            textAlign: TextAlign.center)),
+                ])));
   }
 }
 
@@ -175,14 +295,40 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
   late String quick = widget.panel.quick;
   late String ref = widget.panel.ref;
   late bool show = widget.panel.show && !_locked;
-  late final choices = database.watchAllBudgets(hideArchived: true);
+  late final style = WidgetStyle.from(widget.panel.style.toMap());
+  late final choices =
+      database.watchAllBudgets(hideArchived: true).map((rows) => {
+            for (final b in rows)
+              if (!b.income) b.budgetPk: b.name
+          });
+  late final goals = database
+      .watchAllObjectives(objectiveType: ObjectiveType.goal, hideArchived: true)
+      .map((rows) => {for (final g in rows) g.objectivePk: g.name});
+  @override
+  void initState() {
+    super.initState();
+    playAccess.addListener(_planChanged);
+  }
+
+  void _planChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    playAccess.removeListener(_planChanged);
+    super.dispose();
+  }
+
   bool saving = false;
   Future<void> _save(String selection) async {
+    if (!widget.panel.allowed) return _plans(context);
     setState(() => saving = true);
     try {
       final ok = await panelChannel.invokeMethod<bool>('configure', {
         'id': widget.panel.id,
         'ref': selection,
+        if (_hasPlus) 'style': style.toMap(),
         'quick':
             quick == 'transfer' && !_canTransfer(context.read<AllWallets>())
                 ? 'expense'
@@ -208,53 +354,81 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
   @override
   Widget build(BuildContext context) {
     final wallets = context.watch<AllWallets>();
+    final plus = _hasPlus;
+    final isGoal = kind == PanelKind.Goal;
     final isBudget = kind == PanelKind.Budget;
     final shortcut = kind == PanelKind.Quick;
     final transfer = _canTransfer(wallets);
     final theme = Theme.of(context);
-    final title = _label(context, kind);
+
     String t(String pt, String en) => _copy(context, pt, en);
+    if (!widget.panel.allowed)
+      return Scaffold(
+          appBar: AppBar(title: Text(_label(context, kind))),
+          body: Center(
+              child: FilledButton(
+                  onPressed: () => _plans(context),
+                  child: Text(t('Conhecer o Plus', 'View Plus')))));
     return Scaffold(
       appBar: AppBar(title: Text(t('Configurar widget', 'Set up widget'))),
       body: SafeArea(
-          child: StreamBuilder<List<Budget>>(
-              stream: isBudget ? choices : null,
+          child: StreamBuilder<Map<String, String>>(
+              stream: isBudget
+                  ? choices
+                  : isGoal
+                      ? goals
+                      : null,
               builder: (context, snapshot) {
-                if (isBudget && !snapshot.hasData && !snapshot.hasError)
+                if ((isBudget || isGoal) &&
+                    !snapshot.hasData &&
+                    !snapshot.hasError)
                   return const Center(child: CircularProgressIndicator());
                 final items = <String, String>{
-                  if (isBudget)
-                    for (final b in snapshot.data ?? const <Budget>[])
-                      if (!b.income) b.budgetPk: b.name,
+                  ...?snapshot.data,
                   if (kind.account)
                     for (final w in wallets.list) w.walletPk: w.name,
                 };
-                final needsRef = kind.account || isBudget;
+                final needsRef = kind.account || isBudget || isGoal;
                 final fallback = kind.account
                     ? appStateSettings['selectedWalletPk'] as String?
                     : null;
-                final selected = items.containsKey(ref)
-                    ? ref
-                    : ref.isNotEmpty
-                        ? null
-                        : items.containsKey(fallback)
-                            ? fallback
-                            : items.keys.firstOrNull;
+                final selected = !plus
+                    ? (items.containsKey(fallback) ? fallback : null)
+                    : items.containsKey(ref)
+                        ? ref
+                        : ref.isNotEmpty
+                            ? null
+                            : items.containsKey(fallback)
+                                ? fallback
+                                : items.keys.firstOrNull;
                 final enabled = !saving && (!needsRef || selected != null);
-                return ListView(padding: const EdgeInsets.all(20), children: [
-                  Card(
-                      child: ListTile(
-                          leading: Icon(_icons[kind],
-                              color: theme.colorScheme.primary),
-                          title: Text(title),
-                          subtitle: Text(_sizes[kind]!))),
-                  const SizedBox(height: 16),
-                  if (needsRef && items.isNotEmpty)
+                final preview =
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                  PanelSample(
+                      kind: kind,
+                      style: plus ? style : WidgetStyle(),
+                      grid:
+                          widget.panel.grid.isEmpty ? null : widget.panel.grid,
+                      name: items[selected]),
+                  const SizedBox(height: 6),
+                  Text(
+                      t('Prévia com valores fictícios',
+                          'Preview with sample amounts'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall),
+                ]);
+                final fields = <Widget>[
+                  if (!plus)
+                    Text(t('O Saldo usa a conta principal e o estilo padrão.',
+                        'Balance uses your main account and the default style.')),
+                  if (plus && needsRef && items.isNotEmpty)
                     DropdownButtonFormField<String>(
                         decoration: InputDecoration(
                             labelText: isBudget
                                 ? t('Orçamento', 'Budget')
-                                : t('Conta', 'Account')),
+                                : isGoal
+                                    ? t('Meta', 'Goal')
+                                    : t('Conta', 'Account')),
                         value: selected,
                         isExpanded: true,
                         items: [
@@ -266,6 +440,11 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                         ],
                         onChanged: (value) =>
                             setState(() => ref = value ?? '')),
+                  if (isGoal && items.isEmpty)
+                    OutlinedButton(
+                        onPressed: () => pushRoute(context,
+                            const ObjectivesListPage(backButton: true)),
+                        child: Text(t('Criar uma meta', 'Create a goal'))),
                   if (isBudget && items.isEmpty)
                     OutlinedButton(
                         onPressed: () => pushRoute(context,
@@ -296,6 +475,9 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                         onChanged: (v) =>
                             setState(() => quick = v ?? 'expense')),
                   ] else ...[
+                    if (kind == PanelKind.Upcoming)
+                      Text(t('Lançamentos pendentes a partir de hoje.',
+                          'Pending entries from today onward.')),
                     if (kind == PanelKind.Next)
                       Text(t(
                           'Do primeiro ao último dia do próximo mês. Apenas lançamentos pendentes.',
@@ -318,11 +500,42 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                         onChanged:
                             _locked ? null : (v) => setState(() => show = v)),
                   ],
-                  const SizedBox(height: 20),
-                  FilledButton(
-                      onPressed: enabled ? () => _save(selected ?? '') : null,
-                      child: Text(t('Salvar', 'Save'))),
-                ]);
+                  if (plus)
+                    WidgetDesigner(
+                        kind: kind,
+                        style: style,
+                        onChanged: () => setState(() {}))
+                  else
+                    TextButton.icon(
+                        onPressed: () => _plans(context),
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: Text(
+                            t('Personalizar com Plus', 'Customize with Plus'))),
+                ];
+                final save = FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52)),
+                    onPressed: enabled ? () => _save(selected ?? '') : null,
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(t('Salvar widget', 'Save widget')));
+                return LayoutBuilder(builder: (context, box) {
+                  const inset =
+                      EdgeInsets.symmetric(horizontal: 18, vertical: 10);
+                  if (box.maxHeight < 550 ||
+                      MediaQuery.textScalerOf(context).scale(1) > 1.45) {
+                    return ListView(padding: inset, children: [
+                      preview,
+                      const SizedBox(height: 16),
+                      ...fields,
+                      save
+                    ]);
+                  }
+                  return Column(children: [
+                    Padding(padding: inset, child: preview),
+                    Expanded(child: ListView(padding: inset, children: fields)),
+                    Padding(padding: inset, child: save),
+                  ]);
+                });
               })),
     );
   }

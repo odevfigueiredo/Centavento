@@ -67,11 +67,11 @@ try {
     if ($Offline) { $pub += '--offline' }
     flutter --no-version-check @pub
     if ($LASTEXITCODE) { throw 'Dependências incompletas.' }
-    flutter --no-version-check test --no-pub @testFlags test/play_access_test.dart test/play_limits_test.dart test/play_style_test.dart test/first_run_tour_test.dart test/purchase_impact_test.dart test/drive_backup_android_test.dart test/smart_sync_ui_test.dart test/centavento_guide_test.dart test/category_pie_card_test.dart
+    flutter --no-version-check test --no-pub @testFlags test/play_access_test.dart test/play_limits_test.dart test/play_style_test.dart test/first_run_tour_test.dart test/purchase_impact_test.dart test/drive_backup_android_test.dart test/smart_sync_ui_test.dart test/centavento_guide_test.dart test/category_pie_card_test.dart test/centavento_widgets_test.dart test/widget_studio_test.dart
     if ($LASTEXITCODE) { throw 'Falha nos testes da edição.' }
     # Exercise locked charts with the preview harness only. Never pass preview to a signed build.
-    flutter --no-version-check test --no-pub --dart-define=CENTAVENTO_PLAY=true --dart-define=CENTAVENTO_PREVIEW=true test/centavento_custom_dashboard_chart_test.dart
-    if ($LASTEXITCODE) { throw 'Falha nos testes dos gráficos Plus.' }
+    flutter --no-version-check test --no-pub --dart-define=CENTAVENTO_PLAY=true --dart-define=CENTAVENTO_PREVIEW=true test/centavento_custom_dashboard_chart_test.dart test/widget_studio_test.dart
+    if ($LASTEXITCODE) { throw 'Falha nos testes dos gráficos ou widgets Plus.' }
     $null = New-Item -ItemType Directory -Path $destination -Force
     $outputPath = Join-Path $destination "$label.aab"
     $sourcePath = Join-Path $destination "$label-fonte.zip"

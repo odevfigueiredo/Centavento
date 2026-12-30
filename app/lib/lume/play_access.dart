@@ -55,6 +55,11 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   static const _storage = MethodChannel('centavento/session');
   Plan _plan;
   Plan get plan => _plan;
+  int _grantUntil = 0;
+  // Android must also honor expiry while the Flutter process is stopped.
+  int get widgetPlusUntil => plan != Plan.plus
+      ? 0
+      : (!edition || canSimulate ? 253402300799 : _grantUntil);
   String? _session, _account, email, message;
   bool busy = false,
       pending = false,
@@ -431,6 +436,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final remaining = (response['until'] as int) - now;
     final granted = response['plus'] == true && remaining > 0;
+    _grantUntil = granted ? response['until'] as int : 0;
     _plan = granted ? Plan.plus : Plan.free;
     subscribed = !demo && granted && response['subscription'] == true;
     final status = response['purchaseStatus'];

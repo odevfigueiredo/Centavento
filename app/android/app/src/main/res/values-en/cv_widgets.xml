@@ -17,4 +17,8 @@
     <string name="cv_late_demo" formatted="false">2 pending</string>
     <string name="cv_today">Spent today</string>
     <string name="cv_today_demo" formatted="false">$72.50</string>
+    <string name="cv_goal">Goals</string>
+    <string name="cv_goal_demo" formatted="false">64%  ·  $3,840</string>
+    <string name="cv_upcoming">Upcoming</string>
+    <string name="cv_upcoming_demo" formatted="false">3 pending  ·  $486.90</string>
 </resources>
