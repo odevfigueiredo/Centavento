@@ -162,12 +162,13 @@ class BudgetsListPageState extends State<BudgetsListPage> {
                       padding: EdgeInsets.symmetric(
                           horizontal: gutter, vertical: 13),
                       child: Wrap(
+                        alignment: WrapAlignment.center,
                         spacing: 8,
                         runSpacing: 5,
                         children: [
                           for (final value in _BudgetScope.values)
                             ChoiceChip(
-                              label: Text(scopes[value.index]),
+                              label: Text(scopes[value.index], textAlign: TextAlign.center),
                               selected: value == _scope,
                               onSelected: (selected) {
                                 if (selected) setState(() => _scope = value);

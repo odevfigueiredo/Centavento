@@ -126,10 +126,10 @@ class _SetupPageState extends State<_SetupPage> {
                       ? 'Acesso permitido pelo Android.'
                       : 'Nos ajustes, escolha Centavento e permita o acesso. Depois, volte para continuar.'),
                   Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.center,
                       child: TextButton(
                           onPressed: c.busy ? null : c.refresh,
-                          child: const Text('Verificar permissão'))),
+                          child: const Text('Verificar permissão', textAlign: TextAlign.center))),
                 ],
                 if (step == 1)
                   _Sources(c, draft, (next) => setState(() => draft = next)),
@@ -158,7 +158,7 @@ class _SetupPageState extends State<_SetupPage> {
                 child: Padding(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
                     child: FilledButton(
-                        onPressed: proceed ? _next : null, child: Text(next)))),
+                        onPressed: proceed ? _next : null, child: Text(next, textAlign: TextAlign.center)))),
           );
         },
       );
@@ -254,11 +254,11 @@ class _SourcesState extends State<_Sources> {
       if (apps.length > limit)
         TextButton(
             onPressed: () => setState(() => limit += 16),
-            child: const Text('Ver mais aplicativos')),
+            child: const Text('Ver mais aplicativos', textAlign: TextAlign.center)),
       TextButton.icon(
           onPressed: c.busy ? null : c.loadApps,
           icon: const Icon(Icons.refresh),
-          label: const Text('Atualizar lista')),
+          label: const Text('Atualizar lista', textAlign: TextAlign.center)),
     ]);
   }
 }
@@ -341,7 +341,7 @@ class _Bindings extends StatelessWidget {
                         ? null
                         : () => _edit(context, package),
                     icon: const Icon(Icons.add_link),
-                    label: const Text('Vincular conta ou cartão')),
+                    label: const Text('Vincular conta ou cartão', textAlign: TextAlign.center)),
               ])),
       ]);
 }
@@ -362,6 +362,8 @@ class _BindingEditorState extends State<_BindingEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
         title: Text(_bankName(widget.c, widget.package)),
         scrollable: true,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -392,7 +394,7 @@ class _BindingEditorState extends State<_BindingEditor> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: !widget.c.wallets.containsKey(wallet) ||
                       (digits.isNotEmpty && digits.length != 4)
@@ -404,7 +406,7 @@ class _BindingEditorState extends State<_BindingEditor> {
                           walletId: wallet!,
                           operation: operation,
                           cardLast4: digits.isEmpty ? null : digits)),
-              child: const Text('Vincular')),
+              child: const Text('Vincular', textAlign: TextAlign.center)),
         ],
       );
 }

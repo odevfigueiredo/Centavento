@@ -190,6 +190,8 @@ class _AppearancePageState extends State<AppearancePage> {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: Text(rename == null ? 'Salvar tema' : 'Renomear tema'),
         scrollable: true,
         content: SizedBox(
@@ -223,14 +225,14 @@ class _AppearancePageState extends State<AppearancePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: const Text('Cancelar', textAlign: TextAlign.center),
           ),
           FilledButton(
             onPressed: () {
               if (form.currentState!.validate())
                 Navigator.pop(context, typed.trim());
             },
-            child: const Text('Salvar'),
+            child: const Text('Salvar', textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -255,16 +257,18 @@ class _AppearancePageState extends State<AppearancePage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Excluir tema salvo?'),
         content: Text('“$name” será removido de Meus temas.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: const Text('Cancelar', textAlign: TextAlign.center),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Excluir'),
+            child: const Text('Excluir', textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -317,6 +321,8 @@ class _AppearancePageState extends State<AppearancePage> {
         var name = edit ?? '';
         return StatefulBuilder(
           builder: (context, refresh) => AlertDialog(
+            actionsAlignment: MainAxisAlignment.center,
+            actionsOverflowAlignment: OverflowBarAlignment.center,
             title: const Text('Roda de cores'),
             scrollable: true,
             content: SizedBox(
@@ -356,11 +362,11 @@ class _AppearancePageState extends State<AppearancePage> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar')),
+                  child: const Text('Cancelar', textAlign: TextAlign.center)),
               FilledButton(
                   onPressed: () =>
                       Navigator.pop(context, (color: color, name: name)),
-                  child: const Text('Aplicar')),
+                  child: const Text('Aplicar', textAlign: TextAlign.center)),
             ],
           ),
         );
@@ -483,7 +489,7 @@ class _AppearancePageState extends State<AppearancePage> {
           OutlinedButton.icon(
             onPressed: () => showStylePlans(context),
             icon: const Icon(Icons.lock_outline),
-            label: const Text('Cores ilimitadas com Plus'),
+            label: const Text('Cores ilimitadas com Plus', textAlign: TextAlign.center),
           ),
         ],
       );
@@ -493,6 +499,7 @@ class _AppearancePageState extends State<AppearancePage> {
       title: 'Temas prontos',
       children: [
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -501,7 +508,7 @@ class _AppearancePageState extends State<AppearancePage> {
                 avatar: CircleAvatar(
                     backgroundColor:
                         HexColor(preset.value['accentColor'] as String)),
-                label: Text(preset.key),
+                label: Text(preset.key, textAlign: TextAlign.center),
                 selected: appStateSettings['accentSystemColor'] == false &&
                     preset.value.entries.every(
                         (entry) => appStateSettings[entry.key] == entry.value),
@@ -548,17 +555,18 @@ class _AppearancePageState extends State<AppearancePage> {
             ),
           ),
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 8,
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
               onPressed: themes.length >= maxSavedThemes ? null : _nameTheme,
               icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Salvar como tema'),
+              label: const Text('Salvar como tema', textAlign: TextAlign.center),
             ),
             TextButton(
               onPressed: _restoreDefaultAppearance,
-              child: const Text('Restaurar padrão visual'),
+              child: const Text('Restaurar padrão visual', textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -629,12 +637,13 @@ class _AppearancePageState extends State<AppearancePage> {
       title: 'Cores',
       children: [
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final role in _ColorRole.values)
               ChoiceChip(
-                label: Text(role.label),
+                label: Text(role.label, textAlign: TextAlign.center),
                 selected: _role == role,
                 onSelected: (selected) {
                   if (selected) {
@@ -649,6 +658,7 @@ class _AppearancePageState extends State<AppearancePage> {
         ),
         const SizedBox(height: 8),
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 4,
           runSpacing: 4,
           children: [
@@ -693,7 +703,7 @@ class _AppearancePageState extends State<AppearancePage> {
         OutlinedButton.icon(
           onPressed: () => _selectColor(),
           icon: const Icon(Icons.color_lens_outlined),
-          label: const Text('Abrir roda de cores'),
+          label: const Text('Abrir roda de cores', textAlign: TextAlign.center),
         ),
         if (_namedColors.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -734,11 +744,11 @@ class _AppearancePageState extends State<AppearancePage> {
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
         Align(
-          alignment: AlignmentDirectional.centerStart,
+          alignment: Alignment.center,
           child: TextButton(
             onPressed: () =>
                 _applyColor(_role == _ColorRole.accent ? _role.fallback : null),
-            child: const Text('Restaurar cor padrão'),
+            child: const Text('Restaurar cor padrão', textAlign: TextAlign.center),
           ),
         ),
       ],
@@ -910,7 +920,7 @@ class _AppearancePageState extends State<AppearancePage> {
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => EditHomePage()),
           ),
-          child: const Text('Organizar painel inicial'),
+          child: const Text('Organizar painel inicial', textAlign: TextAlign.center),
         ),
       ],
     );

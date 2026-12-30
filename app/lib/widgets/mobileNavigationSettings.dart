@@ -183,6 +183,7 @@ class _MobileNavigationSettingsPageState
                             style: theme.textTheme.titleSmall),
                         const SizedBox(height: 4),
                         Wrap(
+                          alignment: WrapAlignment.center,
                           spacing: 8,
                           runSpacing: 4,
                           children: [
@@ -192,7 +193,7 @@ class _MobileNavigationSettingsPageState
                                   avatar: Icon(navBarIconsData[key]!.iconData,
                                       size: 17),
                                   label:
-                                      Text(mobileNavigationLabel(context, key)),
+                                      Text(mobileNavigationLabel(context, key), textAlign: TextAlign.center),
                                   onPressed: _saving
                                       ? null
                                       : () => setState(() => _tabs.add(key)),
@@ -256,7 +257,7 @@ class _MobileNavigationSettingsPageState
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(_copy('Salvar barra', 'Save navigation')),
+                child: Text(_copy('Salvar barra', 'Save navigation'), textAlign: TextAlign.center),
               ),
             ),
           ],

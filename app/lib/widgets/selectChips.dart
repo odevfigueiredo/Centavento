@@ -115,7 +115,7 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
           child: ChoiceChip(
             selected: selected,
             avatar: avatar,
-            label: Text(label, softWrap: widget.wrapped),
+            label: Text(label, softWrap: widget.wrapped, textAlign: TextAlign.center),
             labelStyle: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: scheme.onSurface),

@@ -38,6 +38,9 @@ void main() {
     price = 790;
     remaining = 3600;
     launched = 0;
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('centavento/session'),
+        (call) async => call.method == 'read' ? null : true);
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'catalog':
@@ -103,6 +106,8 @@ void main() {
   tearDown(() {
     store.dispose();
     messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('centavento/session'), null);
   });
   test(
       'demo uses a server grant, never contacts Play and never stores a session',

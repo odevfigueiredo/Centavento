@@ -218,4 +218,97 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  test('custom widget layout, colors and positions survive recreation', () {
+    final style = WidgetStyle()
+      ..follow = true
+      ..background = PanelBackground.hills
+      ..border = false
+      ..showIcon = false
+      ..titleSize = 115
+      ..size = 120
+      ..detailSize = 85
+      ..textColor = 0xffd8ffee
+      ..valueAlign = PanelPosition.end
+      ..vertical = PanelPosition.start
+      ..valueFirst = true;
+    final restored = WidgetStyle.from(style.toMap());
+    expect(restored.toMap(), style.toMap());
+    final colors = restored
+        .colors({'base': 0xff060606, 'accent': 0xffffc100, 'ink': 0xff000000});
+    expect(colors.accent.value, 0xffffc100);
+    expect(colors.base.value, 0xff060606);
+    expect(colors.ink.value, 0xffd8ffee);
+    final legacy = WidgetStyle.from({'centered': true, 'art': false});
+    expect(legacy.horizontal, PanelPosition.center);
+    expect(legacy.surface, PanelBackground.gradient);
+  });
+
+  testWidgets(
+      'widget editor with large text, transparent card and custom color',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final style = WidgetStyle();
+    await tester.pumpWidget(MaterialApp(
+        builder: (ctx, child) => MediaQuery(
+            data: MediaQuery.of(ctx)
+                .copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!),
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: StatefulBuilder(
+                    builder: (ctx, update) => Column(children: [
+                          PanelSample(kind: PanelKind.Balance, style: style),
+                          WidgetDesigner(
+                              kind: PanelKind.Balance,
+                              style: style,
+                              onChanged: () => update(() {}))
+                        ]))))));
+    Future<void> touch(String label) async {
+      final finder = find.text(label);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await touch('Background and border');
+    await touch('No background');
+    await touch('Show border');
+    expect(style.border, false);
+    expect(style.surface, PanelBackground.none);
+    await touch('Colors');
+    await touch('Text and amounts');
+    await touch('Apply');
+    expect(style.textColor, isNotNull);
+    await touch('Icons');
+    expect(find.byTooltip('Default icon'), findsOneWidget);
+    expect(find.byTooltip('Wallet'), findsNothing);
+    await touch('Show icons');
+    expect(style.showIcon, false);
+    await touch('Text and font');
+    await touch('Show amount');
+    expect(style.showValue, false);
+    expect(find.text(r'$2,480.00'), findsNothing);
+    await touch('Text position');
+    Future<void> position(String label) async {
+      final button = find.byTooltip(label);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await position('Vertical placement · Bottom');
+    expect(style.vertical, PanelPosition.end);
+    await position('Title · Right');
+    expect(style.titleAlign, PanelPosition.end);
+    await position('Title · Default');
+    expect(style.titleAlign, isNull);
+  });
 }

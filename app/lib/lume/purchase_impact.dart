@@ -129,7 +129,7 @@ class _PurchaseImpactPageState extends State<PurchaseImpactPage> {
                 return Center(
                     child: OutlinedButton(
                         onPressed: () => setState(_load),
-                        child: const Text('Tentar calcular novamente')));
+                        child: const Text('Tentar calcular novamente', textAlign: TextAlign.center)));
               }
               if (!snapshot.hasData)
                 return const Center(child: CircularProgressIndicator());
@@ -188,7 +188,7 @@ class _PurchaseImpactPageState extends State<PurchaseImpactPage> {
                         icon: const Icon(Icons.lock_outline_rounded, size: 18),
                         onPressed: () => showPlans(context,
                             'O Plus mostra até 120 meses. Você pode cadastrar todas as parcelas no plano atual.'),
-                        label: const Text('Simular até 120 meses com Plus'),
+                        label: const Text('Simular até 120 meses com Plus', textAlign: TextAlign.center),
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -246,7 +246,7 @@ class _PurchaseImpactPageState extends State<PurchaseImpactPage> {
                     const SizedBox(height: 20),
                     FilledButton.tonal(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Voltar à compra')),
+                        child: const Text('Voltar à compra', textAlign: TextAlign.center)),
                   ]);
             },
           ),

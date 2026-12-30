@@ -495,6 +495,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
           ),
           const SizedBox(height: 8),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 8,
             runSpacing: 6,
             children: [
@@ -508,7 +509,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
                         context, income ? 'incomeAmount' : 'expenseAmount'),
                     size: 16,
                   ),
-                  label: Text((income ? 'income' : 'expense').tr()),
+                  label: Text((income ? 'income' : 'expense').tr(), textAlign: TextAlign.center),
                   selected: selectedIncome == income,
                   onSelected: (_) => setSelectedIncome(income),
                 ),
@@ -569,7 +570,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
         ),
         const SizedBox(height: 12),
         Align(
-          alignment: AlignmentDirectional.centerStart,
+          alignment: Alignment.center,
           child: OutlinedButton.icon(
             onPressed: _openIconPicker,
             icon: const CentaventoGlyph(
@@ -577,7 +578,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
               fallback: Icons.edit_outlined,
               size: 18,
             ),
-            label: Text(_copy(context, 'Escolher ícone', 'Choose icon')),
+            label: Text(_copy(context, 'Escolher ícone', 'Choose icon'), textAlign: TextAlign.center),
           ),
         ),
         const SizedBox(height: 16),
@@ -587,6 +588,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
         ),
         const SizedBox(height: 8),
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 4,
           runSpacing: 4,
           children: [
@@ -625,11 +627,12 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
             children: [
               if (canChooseHierarchy)
                 Wrap(
+                  alignment: WrapAlignment.center,
                   spacing: 8,
                   runSpacing: 6,
                   children: [
                     ChoiceChip(
-                      label: Text('main-category'.tr().capitalizeFirst),
+                      label: Text('main-category'.tr().capitalizeFirst, textAlign: TextAlign.center),
                       selected: isMainCategoryWhenCreating,
                       onSelected: (_) => setState(() {
                         isMainCategoryWhenCreating = true;
@@ -637,7 +640,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
                       }),
                     ),
                     ChoiceChip(
-                      label: Text('subcategory'.tr()),
+                      label: Text('subcategory'.tr(), textAlign: TextAlign.center),
                       selected: !isMainCategoryWhenCreating,
                       onSelected: (_) => setState(() {
                         isMainCategoryWhenCreating = false;
@@ -670,12 +673,12 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
                 ),
               if (canChooseHierarchy && !isMainCategoryWhenCreating)
                 Align(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: Alignment.center,
                   child: TextButton(
                     onPressed: () => openBottomSheet(
                         context, const SampleSubcategoriesPopup()),
                     child: Text(_copy(context, 'Exemplos de agrupamento',
-                        'Grouping examples')),
+                        'Grouping examples'), textAlign: TextAlign.center),
                   ),
                 ),
             ],
@@ -742,7 +745,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 9, 16, 9),
                 child: Align(
                   heightFactor: 1,
-                  alignment: AlignmentDirectional.centerEnd,
+                  alignment: Alignment.center,
                   child: FilledButton(
                     key: const ValueKey('save-category'),
                     onPressed: _saving || (editing && canAddCategory != true)

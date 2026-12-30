@@ -125,12 +125,13 @@ class HomePageState extends State<HomePage> {
                   ],
                 ),
                 Wrap(
+                  alignment: WrapAlignment.center,
                   spacing: 6,
                   runSpacing: 4,
                   children: [
                     for (final (index, filter) in filters.indexed)
                       ChoiceChip(
-                        label: Text(filter.tr()),
+                        label: Text(filter.tr(), textAlign: TextAlign.center),
                         selected: selectedSlidingSelector == index + 1,
                         showCheckmark: false,
                         onSelected: (_) => setState(
@@ -146,10 +147,10 @@ class HomePageState extends State<HomePage> {
                 ),
                 const SizedBox(height: 6),
                 Align(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: Alignment.center,
                   child: TextButton.icon(
                     icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                    label: Text(portuguese ? 'Ver tudo' : 'View all'),
+                    label: Text(portuguese ? 'Ver tudo' : 'View all', textAlign: TextAlign.center),
                     onPressed: () {
                       final navigation =
                           pageNavigationFrameworkKey.currentState;
@@ -394,7 +395,7 @@ class _DashboardHeader extends StatelessWidget {
                     Expanded(child: identity),
                   ]);
             final actions = Wrap(
-              alignment: WrapAlignment.end,
+              alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               runSpacing: 4,
@@ -417,7 +418,7 @@ class _DashboardHeader extends StatelessWidget {
                       fallback: Icons.add_rounded,
                       size: 18,
                     ),
-                    label: Text(portuguese ? 'Novo lançamento' : 'New entry'),
+                    label: Text(portuguese ? 'Novo lançamento' : 'New entry', textAlign: TextAlign.center),
                     onPressed: () => openNavigationTransaction(context),
                   ),
               ],

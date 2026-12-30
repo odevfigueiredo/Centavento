@@ -487,6 +487,8 @@ class _ChartSettingsDialogState extends State<_ChartSettingsDialog> {
     }
 
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: Text(type.title),
       content: SizedBox(
         width: 450,
@@ -631,8 +633,8 @@ class _ChartSettingsDialogState extends State<_ChartSettingsDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar')),
-        FilledButton(onPressed: _save, child: const Text('Salvar')),
+            child: const Text('Cancelar', textAlign: TextAlign.center)),
+        FilledButton(onPressed: _save, child: const Text('Salvar', textAlign: TextAlign.center)),
       ],
     );
   }
@@ -846,10 +848,10 @@ class _ChartCardState extends State<_ChartCard> {
                       ),
                     if (result.details.isNotEmpty)
                       Align(
-                        alignment: AlignmentDirectional.centerStart,
+                        alignment: Alignment.center,
                         child: TextButton.icon(
                           icon: const Icon(Icons.table_rows_outlined, size: 16),
-                          label: const Text('Ver valores'),
+                          label: const Text('Ver valores', textAlign: TextAlign.center),
                           onPressed: () => _showChartValues(
                               context, title, result.details, format),
                         ),
@@ -874,6 +876,8 @@ Future<void> _showChartValues(BuildContext context, String title,
   final filters = await showDialog<SearchFilters>(
     context: context,
     builder: (context) => AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: Text(title),
       content: SizedBox(
         width: 480,
@@ -916,7 +920,7 @@ Future<void> _showChartValues(BuildContext context, String title,
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Fechar')),
+            child: const Text('Fechar', textAlign: TextAlign.center)),
       ],
     ),
   );

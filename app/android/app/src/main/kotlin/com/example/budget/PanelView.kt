@@ -39,16 +39,31 @@ internal class PanelView(
     private val scale = context.resources.configuration.fontScale.coerceAtLeast(1f)
     private val english = theme.optBoolean("en")
     private val style = config.optJSONObject("style") ?: JSONObject()
-    private val accent = style.optInt("accent", 0xff89f6c3.toInt())
-    private val ink = style.optInt("ink", 0xfff2fff8.toInt())
-    private val base = style.optInt("base", 0xff092522.toInt())
-    private val tint = style.optInt("tint", 0xff125648.toInt())
-    private val light = Color.red(base) > 180
-    private val income = if (light) 0xff006449.toInt() else 0xff91fbd1.toInt()
-    private val expense = if (light) 0xff962642.toInt() else 0xffffbbbd.toInt()
+    private fun JSONObject.color(key: String, fallback: Int): Int =
+        optLong(key, fallback.toLong()).toInt()
+    private val palette = if (style.optBoolean("follow")) theme else style
+    private val accent = style.color("iconColor", palette.color("accent", 0xff89f6c3.toInt()))
+    private val ink = style.color("textColor", palette.color("ink", 0xfff2fff8.toInt()))
+    private val base = style.color("backgroundColor", palette.color("base", 0xff092522.toInt()))
+    private val tint = if (style.has("backgroundColor"))
+        androidx.core.graphics.ColorUtils.blendARGB(base, accent, .14f)
+        else palette.color("tint", 0xff125648.toInt())
+    private val backdrop = style.optString("background", if (style.optBoolean("art",true)) "waves" else "gradient")
+    private val light = Color.luminance(base) > .35f
+    private val income = if (style.has("textColor")) ink else if (light) 0xff006449.toInt() else 0xff91fbd1.toInt()
+    private val expense = if (style.has("textColor")) ink else if (light) 0xff962642.toInt() else 0xffffbbbd.toInt()
     private val detail = style.optBoolean("detail", true)
-    private val centered = style.optBoolean("centered")
-    private val zoom = style.optInt("size", 100).coerceIn(80, 130) / 100f
+    private val icons = style.optBoolean("showIcon", true)
+    private val horizontal = style.optString("horizontal", if (style.optBoolean("centered")) "center" else "start")
+    private fun position(key: String) = when (style.optString(key, horizontal)) {
+        "end" -> Gravity.END or Gravity.CENTER_VERTICAL
+        "center" -> Gravity.CENTER
+        else -> Gravity.START or Gravity.CENTER_VERTICAL
+    }
+    private fun factor(key: String) = style.optInt(key, 100).coerceIn(80,130) / 100f
+    private val zoom = factor("size")
+    private val titleSp = 14f * factor("titleSize")
+    private val detailZoom = factor("detailSize")
     private val family = when (style.optString("font")) {
         "serif" -> "serif"
         "mono" -> "monospace"
@@ -73,7 +88,7 @@ internal class PanelView(
         val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; alpha = 42 }
-        canvas.drawRoundRect(0f, 0f, 96f, 96f, 32f, 32f, paint)
+        if (backdrop != "none") canvas.drawRoundRect(0f, 0f, 96f, 96f, 32f, 32f, paint)
         context.getDrawable(icon)?.mutate()?.apply {
             setTint(accent)
             setBounds(16,16,80,80)
@@ -109,7 +124,7 @@ internal class PanelView(
         return RemoteViews(render(wide, low), render(w, h))
     }
 
-    private fun background(w: Int, h: Int, single: Boolean): Bitmap {
+    private fun background(w: Int, h: Int): Bitmap {
         // A small stretched background keeps text and all tap targets native.
         val factor = minOf(1f, 320f / maxOf(w, h))
         val image = Bitmap.createBitmap((w * factor).toInt().coerceAtLeast(1),
@@ -118,12 +133,41 @@ internal class PanelView(
         val area = RectF(.6f, .6f, image.width - .6f, image.height - .6f)
         val radius = minOf(23f * factor, area.height() / 2, area.width() / 2)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (single) paint.color = accent
-        else paint.shader = LinearGradient(0f, area.bottom, area.right, 0f, base, tint, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(area, radius, radius, paint)
-        if (!single && style.optBoolean("art", true)) {
-            canvas.save()
-            canvas.clipPath(Path().apply { addRoundRect(area, radius, radius, Path.Direction.CW) })
+        if (backdrop != "none") {
+            if (backdrop == "solid") paint.color = base
+            else paint.shader = LinearGradient(0f, area.bottom, area.right, 0f, base, tint, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(area, radius, radius, paint)
+        }
+        canvas.save()
+        canvas.clipPath(Path().apply { addRoundRect(area, radius, radius, Path.Direction.CW) })
+        val pattern = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+        val width = area.width()
+        val height = area.height()
+        if (backdrop == "dots") {
+            var x = width - 9 * factor
+            while (x > 0) {
+                pattern.alpha = (10 + 56 * x / width).toInt()
+                var y = 10 * factor
+                while (y < height) {
+                    canvas.drawCircle(x, y, 1.5f * factor, pattern)
+                    y += 13 * factor
+                }
+                x -= 13 * factor
+            }
+        } else if (backdrop == "hills") {
+            for (i in 0..2) {
+                val y = height * (.55f + i * .14f)
+                pattern.alpha = 15 + i * 7
+                canvas.drawPath(Path().apply {
+                    moveTo(0f, y + height * .17f)
+                    cubicTo(width * .42f, y + height * .58f, width * .68f,
+                        y - height * .42f, width, y - height * .2f)
+                    lineTo(width, height); lineTo(0f, height); close()
+                }, pattern)
+            }
+            pattern.alpha = 51
+            canvas.drawCircle(width * .84f, height * .24f, minOf(height * .11f, width * .09f), pattern)
+        } else if (backdrop == "waves") {
             canvas.translate(area.width() * .90f, area.height() * .24f)
             canvas.rotate(-29f)
             val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; style = Paint.Style.STROKE }
@@ -145,9 +189,9 @@ internal class PanelView(
                 sparkle(-30f * factor,-9f * factor,5f * factor)
                 sparkle(7f * factor,15f * factor,3f * factor)
             }
-            canvas.restore()
         }
-        if (!single) {
+        canvas.restore()
+        if (style.optBoolean("border", true)) {
             paint.shader = null
             paint.style = Paint.Style.STROKE
             paint.color = accent
@@ -186,8 +230,7 @@ internal class PanelView(
         val view = RemoteViews(context.packageName, R.layout.cv_widget)
         fun show(id: Int, enabled: Boolean) = view.setViewVisibility(id, if (enabled) View.VISIBLE else View.GONE)
         fun text(id: Int, label: String, color: Int, size: Float) {
-            val styled = id == R.id.cv_value || quick
-            val content = if (styled && label.isNotEmpty()) SpannableString(label).apply {
+            val content = if (label.isNotEmpty()) SpannableString(label).apply {
                 setSpan(TypefaceSpan(family), 0, length, 0)
             } else label
             view.setTextViewText(id, content)
@@ -214,8 +257,8 @@ internal class PanelView(
         val labelIds = intArrayOf(R.id.cv_label1, R.id.cv_label2, R.id.cv_label3)
         val amountIds = intArrayOf(R.id.cv_money1, R.id.cv_money2, R.id.cv_money3)
         view.setViewPadding(R.id.cv_body, dp(px), dp(py), dp(px), dp(py))
-        view.setImageViewBitmap(R.id.cv_back, background(w, h, single))
-        val customShortcut = single && style.optString("symbol", "auto") != "auto"
+        view.setImageViewBitmap(R.id.cv_back, background(w, h))
+        val customShortcut = single && icons && style.optString("symbol", "auto") != "auto"
         show(R.id.cv_single, customShortcut)
         show(R.id.cv_buttons, quick && !customShortcut)
         for (i in rowIds.indices) {
@@ -225,7 +268,7 @@ internal class PanelView(
         }
         view.setTextViewText(R.id.cv_note, "")
         if (quick) {
-            for (id in intArrayOf(R.id.cv_heading, R.id.cv_value, R.id.cv_bar, R.id.cv_note)) show(id, false)
+            for (id in intArrayOf(R.id.cv_heading, R.id.cv_top_value, R.id.cv_value, R.id.cv_bar, R.id.cv_note)) show(id, false)
             val ids = listOf(R.id.cv_expense, R.id.cv_income, R.id.cv_transfer)
             val actions = listOf("expense", "income", "transfer")
             val labels = listOf(tr("Despesa","Expense"), tr("Receita","Income"), tr("Transferir","Transfer"))
@@ -238,18 +281,25 @@ internal class PanelView(
                 val index = if (single) actions.indexOf(config.optString("quick"))
                     .takeIf { it == 1 || (it == 2 && data.optBoolean("transfer")) } ?: 0 else i
                 if (customShortcut) {
-                    val inset = dp((minOf(w, h) * .24f).toInt())
+                    val inset = dp((minOf(w, h) * (.5f - .26f * zoom)).toInt())
                     view.setViewPadding(R.id.cv_single, inset, inset, inset, inset)
                     view.setImageViewResource(R.id.cv_single, icon)
-                    view.setInt(R.id.cv_single, "setColorFilter", base)
+                    view.setInt(R.id.cv_single, "setColorFilter", accent)
                     view.setContentDescription(R.id.cv_single, labels[index])
                     tap(R.id.cv_single, actions[index])
                     return view
                 }
                 val symbol = if (single && index == 0) "+" else symbols[index]
-                val line = if (names && !single) symbol + "\n" + labels[index] else symbol
-                text(id, line, if (single) base else listOf(expense, income, accent)[index],
-                    if (names && !single) 14f * zoom else 24f * zoom / scale.coerceAtMost(2f))
+                val line = when {
+                    !icons -> labels[index]
+                    names && !single -> symbol + "\n" + labels[index]
+                    else -> symbol
+                }
+                val sp = if (!icons) {
+                    val measure = Paint().apply { typeface = Typeface.create(family, Typeface.BOLD); textSize = 14 * zoom * scale }
+                    14f * zoom * ((w / count - 6) / measure.measureText(line)).coerceIn(.5f, 1f)
+                } else if (names && !single) 14f * zoom else 24f * zoom / scale.coerceAtMost(2f)
+                text(id, line, if (icons) accent else ink, sp)
                 view.setContentDescription(id, labels[index])
                 tap(id, actions[index])
             }
@@ -258,7 +308,7 @@ internal class PanelView(
 
         val configured = config.has("show")
         val ready = visible && data.has("value") && !data.optBoolean("missing")
-        val target = if (!allowed || !configured || !visible || data.optBoolean("missing")) "settings" else "open"
+        val target = if (!allowed || !configured || data.optBoolean("missing")) "settings" else "open"
         val fullTitle = data.optString("title").ifEmpty { defaultTitle }
         val value = when {
             !allowed -> "Centavento Plus"
@@ -273,20 +323,23 @@ internal class PanelView(
             return measure.measureText(label) + 3 <= max
         }
         val rows = data.optJSONArray("rows")
-        val rowHeight = maxOf(48, (24 * scale).toInt())
+        val rowHeight = maxOf(48, (24 * detailZoom * scale).toInt())
         val flow = panel == Panel.Flow
+        val showValue = !ready || style.optBoolean("showValue", true)
+        val wantsTitle = !ready || style.optBoolean("showTitle", true)
         val large = space > 88 * scale && (!flow || space >= 65 * scale + 2 * rowHeight)
         val maxSize = ((if (large) 30 else 18) * zoom).toInt()
-        val valueHeight = (maxSize * 1.28f).toInt() + 2
-        val hasTitle = space >= maxOf(30f, 21f * scale) + valueHeight * scale
+        val valueHeight = if (showValue) (maxSize * 1.28f).toInt() + 2 else 0
+        val headHeight = maxOf(if (icons) 30 else 0, (titleSp * 1.5f * scale).toInt())
+        val hasTitle = !showValue || ((wantsTitle || icons) && space >= headHeight + valueHeight * scale)
         val minimumRows = if (flow) 2 else if ((rows?.length() ?: 0) > 0) 1 else 0
-        val action = hasTitle && !centered && ready && room >= 222 * scale &&
-            space >= 48 + (valueHeight + 19) * scale + minimumRows * rowHeight
-        val titleHeight = if (!hasTitle) 0 else if (action) 48 else maxOf(30, (21 * scale).toInt())
+        val action = icons && hasTitle && position("titleAlign") == (Gravity.START or Gravity.CENTER_VERTICAL) &&
+            ready && room >= 222 * scale && space >= 48 + (valueHeight + 19) * scale + minimumRows * rowHeight
+        val titleHeight = if (!hasTitle) 0 else if (action) 48 else headHeight
         val titleRoom = room - if (action) 56 else 0
-        val title = if (fits(fullTitle, 14f, titleRoom)) fullTitle
+        val title = if (fits(fullTitle, titleSp, titleRoom)) fullTitle
             else data.optString("shortTitle").ifEmpty { fullTitle }
-        val size = (maxSize downTo 12).firstOrNull { fits(value, it.toFloat(), room) }
+        val size = (maxSize downTo 11).firstOrNull { fits(value, it.toFloat(), room) }
         val display = if (!allowed && !hasTitle) "Plus" else if (!ready && !hasTitle) title else if (size == null) tr("Ver no app","Open app") else value
         val numberColor = when (data.optString("tone")) {
             "out" -> expense
@@ -295,13 +348,20 @@ internal class PanelView(
         }
         tap(R.id.cv_root, target)
         show(R.id.cv_heading, hasTitle)
-        val showIcon = titleRoom >= 92 && space >= 30 + valueHeight * scale
+        val showIcon = icons && (titleRoom >= 92 || !wantsTitle) && hasTitle
         show(R.id.cv_icon, showIcon)
+        show(R.id.cv_title, wantsTitle || !showIcon)
         if (showIcon) view.setImageViewBitmap(R.id.cv_icon, badge())
-        val gravity = if (centered) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
-        for (id in intArrayOf(R.id.cv_value, R.id.cv_title, R.id.cv_note))
-            view.setInt(id, "setGravity", gravity)
-        text(R.id.cv_title, title, ink, 14f)
+        val vertical = when (style.optString("vertical")) {
+            "start" -> Gravity.TOP
+            "end" -> Gravity.BOTTOM
+            else -> Gravity.CENTER_VERTICAL
+        }
+        view.setInt(R.id.cv_body, "setGravity", vertical)
+        view.setInt(R.id.cv_heading, "setGravity", position("titleAlign"))
+        view.setInt(R.id.cv_title, "setGravity", position("titleAlign"))
+        view.setInt(R.id.cv_note, "setGravity", position("noteAlign"))
+        text(R.id.cv_title, if (wantsTitle || !showIcon) title else "", ink, titleSp)
         show(R.id.cv_action, action)
         if (action) {
             val balance = panel == Panel.Balance
@@ -310,10 +370,17 @@ internal class PanelView(
             view.setContentDescription(R.id.cv_action, if (balance) tr("Ocultar","Hide") else tr("Ajustar","Edit"))
             tap(R.id.cv_action, if (balance) "hide" else "settings")
         }
-        text(R.id.cv_value, display, numberColor, if (!ready || size == null) 14f else size.toFloat())
-        view.setContentDescription(R.id.cv_value, if (ready) "$fullTitle · $value" else display)
+        val top = style.optBoolean("valueFirst")
+        for (id in intArrayOf(R.id.cv_top_value, R.id.cv_value)) {
+            val render = showValue && ((id == R.id.cv_top_value) == top)
+            show(id, render)
+            view.setInt(id, "setGravity", position("valueAlign"))
+            text(id, if (render) display else "", numberColor, if (!ready || size == null) 14f else size.toFloat())
+            view.setContentDescription(id, if (!render) "" else if (ready && wantsTitle) "$fullTitle · $value" else display)
+        }
+        view.setContentDescription(R.id.cv_root, if (!showValue && !wantsTitle) defaultTitle else "")
         var remaining = space - titleHeight - (valueHeight * scale).toInt()
-        val progress = ready && data.has("progress") && remaining >= 23
+        val progress = ready && showValue && style.optBoolean("showProgress",true) && data.has("progress") && remaining >= 23
         show(R.id.cv_bar, progress)
         if (progress) {
             view.setImageViewBitmap(R.id.cv_bar, bar(data.getInt("progress")))
@@ -321,12 +388,12 @@ internal class PanelView(
         }
         val note = data.optString("note")
         val reserve = if (flow && remaining >= 2 * rowHeight) 2 * rowHeight else 0
-        val showNote = detail && ready && note.isNotBlank() && remaining - reserve >= 19 * scale
-        if (showNote) remaining -= (19 * scale).toInt()
-        val count = if (detail && ready && room >= 164 * scale && (!flow || remaining >= 2 * rowHeight))
+        val showNote = detail && ready && note.isNotBlank() && remaining - reserve >= 19 * scale * detailZoom
+        if (showNote) remaining -= (19 * scale * detailZoom).toInt()
+        val count = if (detail && ready && showValue && room >= 164 * scale && (!flow || remaining >= 2 * rowHeight))
             minOf(3, rows?.length() ?: 0, (remaining / rowHeight).coerceAtLeast(0)) else 0
         show(R.id.cv_note, showNote)
-        if (showNote) text(R.id.cv_note, note, accent, 12f)
+        if (showNote) text(R.id.cv_note, note, accent, 12f * detailZoom)
         for (i in 0 until count) {
             val row = rows!!.getJSONObject(i)
             val amount = row.optString("amount")
@@ -336,8 +403,8 @@ internal class PanelView(
                 else -> accent
             }
             show(rowIds[i], true)
-            text(labelIds[i], row.getString("name"), ink, 13f)
-            text(amountIds[i], if (fits(amount, 14f, room * 2 / 3)) amount else "›", color, 14f)
+            text(labelIds[i], row.getString("name"), ink, 13f * detailZoom)
+            text(amountIds[i], if (fits(amount, 14f * detailZoom, room * 2 / 3)) amount else "›", color, 14f * detailZoom)
             tap(rowIds[i], "row$i")
         }
         return view

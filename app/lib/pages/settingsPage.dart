@@ -1008,6 +1008,8 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
       final result = await showDialog<String>(
         context: context,
         builder: (dialog) => AlertDialog(
+          actionsAlignment: MainAxisAlignment.center,
+          actionsOverflowAlignment: OverflowBarAlignment.center,
           scrollable: true,
           title: Text((decimal ? 'set-decimal' : 'set-delimiter').tr()),
           content: Form(
@@ -1035,12 +1037,12 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(dialog),
-                child: Text('cancel'.tr())),
+                child: Text('cancel'.tr(), textAlign: TextAlign.center)),
             FilledButton(
               onPressed: () {
                 if (key.currentState!.validate()) Navigator.pop(dialog, value);
               },
-              child: Text('apply'.tr()),
+              child: Text('apply'.tr(), textAlign: TextAlign.center),
             ),
           ],
         ),

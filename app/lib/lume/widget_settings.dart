@@ -84,7 +84,8 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
       final kind = p.kind;
       final locked = !p.allowed;
       final style = plus ? p.style : WidgetStyle();
-      final palette = style.palette;
+      final palette =
+          style.colors(style.follow ? widgetPalette(context) : null);
       final subtitle = [
         if (p.grid.isNotEmpty) gridLabel(p.grid),
         '#${p.id}',
@@ -115,7 +116,7 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
                       gradient: LinearGradient(
                           begin: Alignment.bottomLeft,
                           end: Alignment.topRight,
-                          colors: [Color(palette.start), Color(palette.end)])),
+                          colors: [palette.base, palette.tint])),
                   child: Icon(style.icon(kind), color: palette.accent)),
               title: Text(_label(context, kind),
                   style: theme.textTheme.titleSmall
@@ -170,6 +171,13 @@ class _WidgetSettingsPageState extends State<WidgetSettingsPage>
                               'App lock keeps your data hidden.'))),
                     if (installed.isNotEmpty) ...[
                       const SizedBox(height: 22),
+                      if (plus)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                                t('Dê dois toques no widget para editar. Se a tela inicial oferecer a opção Editar, mantenha o widget pressionado. Você também pode usar o botão de ajustes abaixo.',
+                                    'Double-tap a widget to edit. If supported, hold it and choose Edit. You can also use the settings button below.'),
+                                style: theme.textTheme.bodySmall)),
                       Text(t('Na tela inicial', 'On your home screen'),
                           style: theme.textTheme.titleMedium),
                       const SizedBox(height: 10),
@@ -257,7 +265,8 @@ class _GalleryPanelState extends State<_GalleryPanel> {
                             ChoiceChip(
                                 key: ValueKey('${kind.name}-$size'),
                                 showCheckmark: false,
-                                label: Text(gridLabel(size)),
+                                label: Text(gridLabel(size),
+                                    textAlign: TextAlign.center),
                                 selected: grid == size,
                                 onSelected: (_) => setState(() => grid = size)),
                         ]),
@@ -267,7 +276,8 @@ class _GalleryPanelState extends State<_GalleryPanel> {
                     TextButton.icon(
                         onPressed: () => _plans(context),
                         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                        label: Text(t('Conhecer o Plus', 'Explore Plus')))
+                        label: Text(t('Conhecer o Plus', 'Explore Plus'),
+                            textAlign: TextAlign.center))
                   else
                     FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
@@ -368,7 +378,8 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
           body: Center(
               child: FilledButton(
                   onPressed: () => _plans(context),
-                  child: Text(t('Conhecer o Plus', 'View Plus')))));
+                  child: Text(t('Conhecer o Plus', 'View Plus'),
+                      textAlign: TextAlign.center))));
     return Scaffold(
       appBar: AppBar(title: Text(t('Configurar widget', 'Set up widget'))),
       body: SafeArea(
@@ -407,6 +418,10 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                   PanelSample(
                       kind: kind,
                       style: plus ? style : WidgetStyle(),
+                      quickAction:
+                          quick == 'transfer' && !transfer ? 'expense' : quick,
+                      appColors:
+                          plus && style.follow ? widgetPalette(context) : null,
                       grid:
                           widget.panel.grid.isEmpty ? null : widget.panel.grid,
                       name: items[selected]),
@@ -444,13 +459,16 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                     OutlinedButton(
                         onPressed: () => pushRoute(context,
                             const ObjectivesListPage(backButton: true)),
-                        child: Text(t('Criar uma meta', 'Create a goal'))),
+                        child: Text(t('Criar uma meta', 'Create a goal'),
+                            textAlign: TextAlign.center)),
                   if (isBudget && items.isEmpty)
                     OutlinedButton(
                         onPressed: () => pushRoute(context,
                             const BudgetsListPage(enableBackButton: true)),
-                        child: Text(t('Criar orçamento de despesa',
-                            'Create expense budget'))),
+                        child: Text(
+                            t('Criar orçamento de despesa',
+                                'Create expense budget'),
+                            textAlign: TextAlign.center)),
                   if (shortcut) ...[
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
@@ -504,20 +522,23 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                     WidgetDesigner(
                         kind: kind,
                         style: style,
+                        appColors: style.follow ? widgetPalette(context) : null,
                         onChanged: () => setState(() {}))
                   else
                     TextButton.icon(
                         onPressed: () => _plans(context),
                         icon: const Icon(Icons.auto_awesome_outlined),
                         label: Text(
-                            t('Personalizar com Plus', 'Customize with Plus'))),
+                            t('Personalizar com Plus', 'Customize with Plus'),
+                            textAlign: TextAlign.center)),
                 ];
                 final save = FilledButton.icon(
                     style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52)),
                     onPressed: enabled ? () => _save(selected ?? '') : null,
                     icon: const Icon(Icons.check_rounded),
-                    label: Text(t('Salvar widget', 'Save widget')));
+                    label: Text(t('Salvar widget', 'Save widget'),
+                        textAlign: TextAlign.center));
                 return LayoutBuilder(builder: (context, box) {
                   const inset =
                       EdgeInsets.symmetric(horizontal: 18, vertical: 10);

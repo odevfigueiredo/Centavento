@@ -34,18 +34,19 @@ class PlanningOverview extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final actions = Wrap(
+      alignment: WrapAlignment.center,
       spacing: 8,
       runSpacing: 4,
       children: [
         FilledButton.icon(
           onPressed: onCreate,
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: Text(createLabel),
+          label: Text(createLabel, textAlign: TextAlign.center),
         ),
         TextButton.icon(
           onPressed: onManage,
           icon: const Icon(Icons.tune_rounded, size: 18),
-          label: Text(manageLabel),
+          label: Text(manageLabel, textAlign: TextAlign.center),
         ),
       ],
     );

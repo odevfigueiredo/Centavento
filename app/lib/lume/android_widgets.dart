@@ -195,7 +195,12 @@ class _AndroidPanelsState extends State<AndroidPanels>
   }
 
   Future<void> _sync() async {
-    if (!mounted || !entireAppLoaded || isDatabaseCorrupted) return;
+    // Keep the native tap queued during the first verification on an upgrade.
+    // Sending zero here would also erase the widget snapshot and its binding.
+    if (!mounted ||
+        !entireAppLoaded ||
+        isDatabaseCorrupted ||
+        playAccess.resolvingPlan) return;
     if (working) {
       queued = true;
       return;
@@ -215,9 +220,13 @@ class _AndroidPanelsState extends State<AndroidPanels>
       final wallets = await database.watchAllWalletsIndexed().first;
       if (!mounted || wallets.list.isEmpty) return;
       final data = WidgetData(database, wallets, DateTime.now(), locale);
-      final action =
-          await panelChannel.invokeMapMethod<String, dynamic>('take');
-      if (action != null && mounted) await _open(_Panel(action), action, data);
+      if (playAccess.resolvingPlan) return;
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        final action =
+            await panelChannel.invokeMapMethod<String, dynamic>('take');
+        if (action != null && mounted)
+          await _open(_Panel(action), action, data);
+      }
       final cache = <(PanelKind, String), PanelData>{};
       for (final p in panels) {
         if (!mounted) return;

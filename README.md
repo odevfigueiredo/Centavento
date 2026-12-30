@@ -7,7 +7,7 @@
 <p align="center">Organize suas finanças no Android, Windows e Linux, mesmo sem conexão.</p>
 
 <p align="center">
-  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-26">Versão 1.0 (26)</a> ·
+  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-28">Versão 1.0 (28)</a> ·
   <a href="docs/FONTE_ANDROID.md">Guia técnico</a> ·
   <a href="apresentacao/GALERIA.md">Galeria</a> ·
   <a href="apresentacao/GALERIA.md#auditoria-visual">Auditoria visual</a> ·
@@ -19,10 +19,11 @@
 
 - Acompanhe contas, lançamentos, orçamentos e metas sem criar um cadastro.
 - No Android, revise as sugestões do Smart Sync antes de registrá-las.
-- Veja o Saldo na tela inicial. No Plus, compare [11 widgets do Android](apresentacao/GALERIA.md#widgets-do-android) em três tamanhos cada e personalize ícones, fontes e cores.
+- Veja o Saldo na tela inicial. No Plus, compare [11 widgets do Android](apresentacao/GALERIA.md#widgets-do-android) em três tamanhos cada e personalize fundos, ícones, cores e a posição dos textos.
+- Depois da confirmação, use o Plus sem conexão por até sete dias ou até o fim da validade informada pela loja, o que ocorrer primeiro.
 - Conecte seus dispositivos a um servidor privado opcional para sincronizar dados e acessar o portal web.
 
-> **Atualização no Android** — A versão 1.0 (26) corresponde à faixa de teste fechado no Google Play. Antes de desinstalar o app, exporte o backup SQLite completo e os anexos. Confira se os arquivos estão salvos fora do app. [Código e opções de compilação](COMPILACAO.json).
+> **Atualização no Android** — A versão 1.0 (28) foi preparada para o teste fechado no Google Play. Antes de desinstalar o app, exporte o backup SQLite completo e os anexos. Confira se os arquivos estão salvos fora do app. [Código e opções de compilação](COMPILACAO.json).
 
 [Licença GPL-3.0](LICENSE) · [Créditos e dependências](NOTICE.md)
 

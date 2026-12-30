@@ -121,7 +121,7 @@ class _FirstRunTourState extends State<FirstRunTour> {
                       Flexible(
                         flex: 2,
                         child: Align(
-                          alignment: Alignment.centerRight,
+                          alignment: Alignment.center,
                           child: TextButton(
                               onPressed: widget.busy ? null : _finish,
                               child: const Text('Pular tour',
@@ -201,7 +201,7 @@ class _FirstRunTourState extends State<FirstRunTour> {
                                         widget.busy ? null : widget.onRestore,
                                     icon: const Icon(
                                         Icons.settings_backup_restore_rounded),
-                                    label: const Text('Restaurar um backup'),
+                                    label: const Text('Restaurar um backup', textAlign: TextAlign.center),
                                   ),
                                 ],
                               ],
@@ -231,7 +231,7 @@ class _FirstRunTourState extends State<FirstRunTour> {
                               ? 'Abrir Centavento'
                               : _index == 0
                                   ? 'Começar'
-                                  : 'Próximo'),
+                                  : 'Próximo', textAlign: TextAlign.center),
                     ),
                   ),
                 ),
@@ -291,10 +291,10 @@ class _FirstRunTourState extends State<FirstRunTour> {
       1 => <Widget>[
           title('new-entry', 'Experimente no exemplo', Icons.edit_outlined),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, children: [
+          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
             for (final income in [false, true])
               ChoiceChip(
-                  label: Text(income ? 'Receita' : 'Despesa'),
+                  label: Text(income ? 'Receita' : 'Despesa', textAlign: TextAlign.center),
                   selected: income == _income,
                   onSelected: (_) => setState(() => _income = income)),
           ]),
@@ -318,7 +318,7 @@ class _FirstRunTourState extends State<FirstRunTour> {
           OutlinedButton.icon(
               icon: Icon(_paid ? Icons.undo_rounded : Icons.done_rounded),
               onPressed: () => setState(() => _paid = !_paid),
-              label: Text(_paid ? 'Marcar como não pago' : 'Marcar como pago')),
+              label: Text(_paid ? 'Marcar como não pago' : 'Marcar como pago', textAlign: TextAlign.center)),
         ],
       3 => <Widget>[
           title('budgets', 'Exemplo de orçamento', Icons.donut_large),

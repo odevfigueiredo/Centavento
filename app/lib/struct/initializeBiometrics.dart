@@ -216,7 +216,7 @@ class _CentaventoLock extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: onUnlock,
                         icon: const Icon(Icons.lock_open_rounded),
-                        label: Text(portuguese ? 'Desbloquear' : 'Unlock'),
+                        label: Text(portuguese ? 'Desbloquear' : 'Unlock', textAlign: TextAlign.center),
                       ),
                   ],
                 ),

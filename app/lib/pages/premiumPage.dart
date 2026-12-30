@@ -79,7 +79,7 @@ class _PremiumPageState extends State<PremiumPage> {
   @override
   void initState() {
     super.initState();
-    if (!store.busy) store.refresh();
+    if (!store.busy && store.plan != Plan.plus) store.refresh();
   }
 
   Future<void> _demo() async {
@@ -108,10 +108,10 @@ class _PremiumPageState extends State<PremiumPage> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, invite),
-              child: const Text('Iniciar')),
+              child: const Text('Iniciar', textAlign: TextAlign.center)),
         ],
       ),
     );
@@ -131,10 +131,10 @@ class _PremiumPageState extends State<PremiumPage> {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Voltar')),
+                      child: const Text('Voltar', textAlign: TextAlign.center)),
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Excluir conta'))
+                      child: const Text('Excluir conta', textAlign: TextAlign.center))
                 ]));
     if (yes == true) await store.disconnect(delete: true);
   }
@@ -195,7 +195,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                     if (store.canSimulate) ...[
                                       const SizedBox(height: 10),
                                       const Text(
-                                          'Prévia sem cobrança. Experimente os dois planos até reiniciar o aplicativo.'),
+                                          'Prévia sem cobrança. Escolha um plano para testar neste aparelho.'),
                                       Wrap(
                                           alignment: WrapAlignment.center,
                                           spacing: 8,
@@ -204,7 +204,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                               ChoiceChip(
                                                   key: ValueKey(
                                                       'preview-' + p.name),
-                                                  label: Text(p.title),
+                                                  label: Text(p.title, textAlign: TextAlign.center),
                                                   selected: store.plan == p,
                                                   onSelected: (_) =>
                                                       store.simulate(p))
@@ -896,10 +896,10 @@ class _Offer extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancelar')),
+                child: const Text('Cancelar', textAlign: TextAlign.center)),
             FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Abrir Google Play')),
+                child: const Text('Abrir Google Play', textAlign: TextAlign.center)),
           ],
         ),
       );

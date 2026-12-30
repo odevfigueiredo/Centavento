@@ -331,7 +331,7 @@ class _ReviewPageState extends State<_ReviewPage> {
                 onPressed: () => _pickDate(payment: true),
                 label: Text(due == null
                     ? 'Escolher vencimento'
-                    : 'Vencimento · ${DateFormat('dd/MM/yyyy').format(due!)}')),
+                    : 'Vencimento · ${DateFormat('dd/MM/yyyy').format(due!)}', textAlign: TextAlign.center)),
           ],
           CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -358,12 +358,12 @@ class _ReviewPageState extends State<_ReviewPage> {
             OutlinedButton.icon(
               icon: const Icon(Icons.desktop_windows_outlined),
               onPressed: c.busy || saving ? null : _sendToPortal,
-              label: const Text('Enviar para revisão na web'),
+              label: const Text('Enviar para revisão na web', textAlign: TextAlign.center),
             ),
           FilledButton(
               onPressed: c.busy || saving ? null : _confirm,
               child: Text(
-                  deferred ? 'Confirmar em Por vir' : 'Confirmar lançamento')),
+                  deferred ? 'Confirmar em Por vir' : 'Confirmar lançamento', textAlign: TextAlign.center)),
         ]));
   }
 
@@ -415,7 +415,7 @@ class _ReviewPageState extends State<_ReviewPage> {
                     OutlinedButton.icon(
                         onPressed: disabled ? null : _link,
                         icon: const Icon(Icons.link_rounded),
-                        label: const Text('Vincular ao extrato')),
+                        label: const Text('Vincular ao extrato', textAlign: TextAlign.center)),
                     if (canCreate) _editor(),
                     const Divider(height: 32),
                     Wrap(
@@ -426,19 +426,19 @@ class _ReviewPageState extends State<_ReviewPage> {
                               onPressed: disabled
                                   ? null
                                   : () => _process(() => c.ignore(widget.id)),
-                              child: const Text('Ignorar')),
+                              child: const Text('Ignorar', textAlign: TextAlign.center)),
                           TextButton(
                               onPressed: disabled
                                   ? null
                                   : () => _process(() =>
                                       c.ignore(widget.id, duplicate: true)),
-                              child: const Text('Marcar como duplicada')),
+                              child: const Text('Marcar como duplicada', textAlign: TextAlign.center)),
                         ]),
                   ],
                   if (item.canUndo)
                     OutlinedButton.icon(
                         icon: const Icon(Icons.undo),
-                        label: const Text('Desfazer lançamento'),
+                        label: const Text('Desfazer lançamento', textAlign: TextAlign.center),
                         onPressed: disabled
                             ? null
                             : () async {

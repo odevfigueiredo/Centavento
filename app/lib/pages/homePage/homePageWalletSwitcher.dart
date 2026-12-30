@@ -74,10 +74,10 @@ class _HomePageWalletSwitcherState extends State<HomePageWalletSwitcher> {
             if (pinned.isEmpty) {
               return _FinancialSurface(
                 child: Align(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: Alignment.center,
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.account_balance_wallet_outlined),
-                    label: Text('select-accounts'.tr()),
+                    label: Text('select-accounts'.tr(), textAlign: TextAlign.center),
                     onPressed: _organize,
                   ),
                 ),
@@ -318,10 +318,10 @@ class _AccountBalance extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Align(
-            alignment: AlignmentDirectional.centerStart,
+            alignment: Alignment.center,
             child: TextButton.icon(
               icon: const Icon(Icons.arrow_outward_rounded, size: 16),
-              label: Text(portuguese ? 'Ver extrato' : 'View statement'),
+              label: Text(portuguese ? 'Ver extrato' : 'View statement', textAlign: TextAlign.center),
               onPressed: () => pushRoute(
                 context,
                 WatchedWalletDetailsPage(walletPk: wallet.walletPk),

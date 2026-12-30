@@ -100,7 +100,7 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
       fontSize: widget.fontSize,
       textColor: foreground,
       maxLines: 5,
-      textAlign: widget.icon != null ? TextAlign.start : TextAlign.center,
+      textAlign: TextAlign.center,
     );
     return Padding(
       padding: EdgeInsetsDirectional.only(
@@ -163,7 +163,7 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
                                   widget.iconColor!, background, 3),
                         ),
                       ),
-                    if (widget.expandedLayout && !widget.flexibleLayout)
+                    if (widget.expandedLayout && !widget.flexibleLayout && widget.icon == null)
                       Expanded(child: text)
                     else
                       Flexible(child: text),

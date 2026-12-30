@@ -73,11 +73,11 @@ class HomePageLineGraph extends StatelessWidget {
     if (showBudget) {
       chart = needsRates
           ? Align(
-              alignment: AlignmentDirectional.centerStart,
+              alignment: Alignment.center,
               child: TextButton.icon(
                 icon: const Icon(Icons.currency_exchange_rounded, size: 18),
                 label: Text(
-                    portuguese ? 'Configurar câmbio' : 'Set exchange rates'),
+                    portuguese ? 'Configurar câmbio' : 'Set exchange rates', textAlign: TextAlign.center),
                 onPressed: () => pushRoute(context, const ExchangeRates()),
               ),
             )

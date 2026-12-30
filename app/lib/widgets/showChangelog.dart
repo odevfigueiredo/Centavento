@@ -53,8 +53,8 @@ List<Widget>? getChangelogPointsWidgets(
         Icons.widgets_outlined,
         copy('Widgets da tela inicial', 'Home screen widgets'),
         copy(
-          'Acompanhe o Saldo no Grátis. Com o Plus, escolha também Metas, Por vir e Orçamento e ajuste ícones, fontes e cores em Configurações → Utilitários.',
-          'Track your balance for free. Plus also includes Goals, Upcoming and Budget, with custom icons, fonts and colors in Settings → Utilities.',
+          'Acompanhe o Saldo no Grátis. No Plus, dê dois toques no widget para editar o fundo, os ícones e a posição dos textos. Você também pode editar em Configurações → Utilitários → Widgets do Android.',
+          'Track your balance for free. With Plus, double-tap a widget to edit its background, icons and text layout. You can also edit widgets in Settings → Utilities → Android widgets.',
         ),
       ),
     if (supportsSmartSync &&

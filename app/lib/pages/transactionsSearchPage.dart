@@ -399,7 +399,7 @@ class AppliedFilterChip extends StatelessWidget {
       child: ActionChip(
         avatar:
             icon == null ? null : Icon(icon, size: 17, color: scheme.primary),
-        label: Text(label, overflow: TextOverflow.ellipsis),
+        label: Text(label, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
         labelStyle:
             theme.textTheme.labelLarge?.copyWith(color: scheme.onSurface),
         side: BorderSide(color: accent.withOpacity(.45)),

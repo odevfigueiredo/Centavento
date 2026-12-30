@@ -67,16 +67,18 @@ Future<bool> _ask(BuildContext context, String title, String message,
     await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         scrollable: true,
         title: Text(title),
         content: Text(message),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Cancelar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(action)),
+              child: Text(action, textAlign: TextAlign.center)),
         ],
       ),
     ) ??
@@ -348,7 +350,7 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                 ? null
                                 : () => _confirmBatch(batch),
                             child:
-                                Text('Confirmar seleção (${batch.length})'))))
+                                Text('Confirmar seleção (${batch.length})', textAlign: TextAlign.center))))
                 : null,
             body: !loaded
                 ? const Center(child: CircularProgressIndicator())
@@ -380,12 +382,12 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                           if (!selecting) ...[
                                             ChoiceChip(
                                                 label: Text(
-                                                    'Caixa de entrada (${pending.length})'),
+                                                    'Caixa de entrada (${pending.length})', textAlign: TextAlign.center),
                                                 selected: !history,
                                                 onSelected: (_) => setState(
                                                     () => history = false)),
                                             ChoiceChip(
-                                                label: const Text('Histórico'),
+                                                label: const Text('Histórico', textAlign: TextAlign.center),
                                                 selected: history,
                                                 onSelected: (_) => setState(
                                                     () => history = true)),
@@ -404,7 +406,7 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                                         }),
                                                 child: Text(selecting
                                                     ? 'Cancelar seleção'
-                                                    : 'Selecionar')),
+                                                    : 'Selecionar', textAlign: TextAlign.center)),
                                         ]),
                                     if (_showSearch && !selecting) ...[
                                       TextField(
@@ -416,7 +418,7 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                               prefixIcon: Icon(Icons.search),
                                               hintText:
                                                   'Banco, loja, conta ou valor')),
-                                      Wrap(spacing: 6, children: [
+                                      Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
                                         for (final f in const [
                                           'Todas',
                                           'Entradas',
@@ -426,7 +428,7 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                         ])
                                           ChoiceChip(
                                               selected: _filter == f,
-                                              label: Text(f),
+                                              label: Text(f, textAlign: TextAlign.center),
                                               onSelected: (_) =>
                                                   setState(() => _filter = f))
                                       ]),
@@ -451,7 +453,7 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                               ? 'Limpar seleção'
                                               : 'Selecionar elegíveis (' +
                                                   eligible.length.toString() +
-                                                  ')')),
+                                                  ')', textAlign: TextAlign.center)),
                                     if (selecting)
                                       const _Notice(
                                           'Você pode selecionar operações confirmadas que tenham conta, categoria e confiança suficientes.'),
@@ -522,7 +524,7 @@ class _Welcome extends StatelessWidget {
               'O processamento acontece neste aparelho, sem pedir senha bancária.',
               icon: Icons.lock_outline_rounded),
           FilledButton(
-              onPressed: onStart, child: const Text('Configurar Smart Sync')),
+              onPressed: onStart, child: const Text('Configurar Smart Sync', textAlign: TextAlign.center)),
         ]));
   }
 }
@@ -614,7 +616,7 @@ class _Overview extends StatelessWidget {
                     ? 'Configurar Smart Sync'
                     : !status.granted
                         ? 'Gerenciar acesso'
-                        : 'Verificar agora'),
+                        : 'Verificar agora', textAlign: TextAlign.center),
               ),
           ])),
       LayoutBuilder(builder: (context, box) {

@@ -66,11 +66,11 @@ class DashboardPinnedCards extends StatelessWidget {
                       ),
                     if (!loading && error == null)
                       Align(
-                        alignment: AlignmentDirectional.centerStart,
+                        alignment: Alignment.center,
                         child: TextButton.icon(
                           onPressed: onManage,
                           icon: const Icon(Icons.push_pin_outlined, size: 18),
-                          label: Text(selectLabel),
+                          label: Text(selectLabel, textAlign: TextAlign.center),
                         ),
                       ),
                   ],
@@ -160,7 +160,7 @@ class _PinnedPagerState extends State<_PinnedPager> {
         Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (count > 1) ...[
                 IconButton(

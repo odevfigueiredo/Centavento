@@ -55,7 +55,65 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   static const _storage = MethodChannel('centavento/session');
   Plan _plan;
   Plan get plan => _plan;
-  int _grantUntil = 0;
+  // Only cache the time already granted by /verify. Never extend the
+  // entitlement offline or use it as permission to start a new checkout.
+  static const _offlineLimit = 7 * 24 * 60 * 60;
+  int _grantUntil = 0, _checkedAt = 0;
+  bool _testGrant = false;
+  int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  bool get _hasGrant =>
+      _grantUntil > _now && _checkedAt > 0 && _checkedAt <= _now;
+  bool get resolvingPlan => connected && busy && _checkedAt == 0;
+  void _clearGrant() {
+    _expiry?.cancel();
+    _grantUntil = _checkedAt = 0;
+    _testGrant = subscribed = false;
+    _plan = Plan.free;
+  }
+
+  void _watchGrant() {
+    _expiry?.cancel();
+    if (!_hasGrant) return;
+    final deadline = DateTime.fromMillisecondsSinceEpoch(_grantUntil * 1000);
+    _expiry = Timer(deadline.difference(DateTime.now()), () {
+      if (_hasGrant) return _watchGrant();
+      _clearGrant();
+      verified = false;
+      notifyListeners();
+      message = 'Conecte-se para renovar a verificação do Plus.';
+      unawaited(_storeSession());
+      unawaited(refresh());
+    });
+  }
+
+  void _restoreGrant(Map value) {
+    final grant = value['grant'];
+    if (!connected ||
+        demo ||
+        grant is! Map ||
+        grant['account'] != _account ||
+        grant['testMode'] != licenseTest ||
+        grant['billing'] != billing ||
+        grant['checked'] is! int ||
+        grant['until'] is! int) return;
+    final checked = grant['checked'] as int;
+    final until = grant['until'] as int;
+    final test = grant['test'] == true;
+    if (checked <= 0 ||
+        checked > _now ||
+        until <= _now ||
+        until - checked > (test ? 300 : _offlineLimit)) return;
+    _checkedAt = checked;
+    _grantUntil = until;
+    _testGrant = test;
+    subscribed = grant['subscription'] == true;
+    _plan = Plan.plus;
+    message = test
+        ? 'Plus de teste ativo neste aparelho.'
+        : 'Plus ativo neste aparelho.';
+    _watchGrant();
+  }
+
   // Android must also honor expiry while the Flutter process is stopped.
   int get widgetPlusUntil => plan != Plan.plus
       ? 0
@@ -116,7 +174,16 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   void simulate(Plan tier) {
     if (!canSimulate) return;
     _plan = tier;
+    unawaited(_savePreview(tier));
     notifyListeners();
+  }
+
+  Future<void> _savePreview(Plan tier) async {
+    try {
+      await _storage.invokeMethod('write', jsonEncode({'preview': tier.name}));
+    } catch (_) {
+      // On platforms without Android storage, keep the simulation in memory.
+    }
   }
 
   bool canBuy(String id) =>
@@ -157,6 +224,20 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> start() async {
+    if (canSimulate) {
+      // Only the separate, unconfigured preview APK reads this preference.
+      try {
+        final value =
+            jsonDecode(await _storage.invokeMethod<String>('read') ?? '{}');
+        if (value is Map && value['preview'] == Plan.plus.name) {
+          _plan = Plan.plus;
+          notifyListeners();
+        }
+      } catch (_) {
+        // No saved preview preference.
+      }
+      return;
+    }
     if (!configured) return;
     WidgetsBinding.instance.addObserver(this);
     if (billing)
@@ -173,15 +254,28 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       final data = await _storage.invokeMethod<String>('read');
       if (data != null) {
         final value = jsonDecode(data);
-        if (value['server'] == endpoint) {
+        if (value is Map &&
+            value['server'] == endpoint &&
+            value['session'] is String &&
+            (value['session'] as String).isNotEmpty &&
+            value['account'] is String &&
+            (value['account'] as String).isNotEmpty &&
+            !(value['account'] as String).startsWith('demo:') &&
+            value['email'] is String) {
           _session = value['session'];
           _account = value['account'];
           email = value['email'];
           driveGranted = value['drive'] == true;
+          _restoreGrant(value);
         }
       }
     } catch (_) {/* Desktop sessions only last until closing the process. */}
-    unawaited(refresh());
+    if (_hasGrant) {
+      _scheduleCheck();
+      notifyListeners();
+    } else {
+      unawaited(refresh());
+    }
   }
 
   Future<void> _forget() async {
@@ -195,9 +289,8 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     _generation++;
     _session = _account = email = null;
     prices = {};
-    _plan = Plan.free;
+    _clearGrant();
     _refresh?.cancel();
-    _expiry?.cancel();
     pending = verified = driveGranted = subscribed = _waiting = false;
     unawaited(_forget());
     notifyListeners();
@@ -256,6 +349,8 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       final code = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
+                  actionsAlignment: MainAxisAlignment.center,
+                  actionsOverflowAlignment: OverflowBarAlignment.center,
                   title: Text(
                       drive ? 'Autorizar o Drive' : 'Conectar conta Google'),
                   content: SingleChildScrollView(
@@ -274,10 +369,12 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancelar')),
+                        child: const Text('Cancelar',
+                            textAlign: TextAlign.center)),
                     FilledButton(
                         onPressed: () => Navigator.pop(ctx, input.text.trim()),
-                        child: const Text('Conectar'))
+                        child:
+                            const Text('Conectar', textAlign: TextAlign.center))
                   ]));
       if (code == null) return;
       await redeem(code, verifier, drive: drive);
@@ -348,9 +445,8 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     email = user['email'];
     _account = user['account'];
     driveGranted = user['drive'] == true;
-    _plan = Plan.free;
+    _clearGrant();
     verified = false;
-    subscribed = false;
     prices = {};
     pending = _waiting = false;
     await _storeSession();
@@ -368,6 +464,16 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
             'account': _account,
             'email': email,
             'drive': driveGranted,
+            if (_hasGrant)
+              'grant': {
+                'account': _account,
+                'checked': _checkedAt,
+                'until': _grantUntil,
+                'billing': billing,
+                'testMode': licenseTest,
+                'test': _testGrant,
+                'subscription': subscribed,
+              },
           }));
     } catch (_) {
       // Do not restore stale permissions if writing the new session fails.
@@ -396,10 +502,20 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !busy && connected) {
-      _waiting = false;
-      unawaited(refresh());
+    if (state != AppLifecycleState.resumed || !connected) return;
+    if (_grantUntil > 0 && !_hasGrant) {
+      _clearGrant();
+      verified = false;
+      unawaited(_storeSession());
+      notifyListeners();
     }
+    if (busy ||
+        (!checkingPurchase &&
+            (_hasGrant ||
+                (verified && _checkedAt > 0 && _now - _checkedAt < 300))))
+      return;
+    _waiting = false;
+    unawaited(refresh());
   }
 
   Future<T?> _native<T>(String name, [Object? args]) =>
@@ -425,6 +541,11 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         playAvailable = false;
       }
     }
+    if (!playAvailable && _testGrant && _hasGrant) {
+      // Sandbox verification requires a device receipt. An empty request
+      // during a store outage would discard a still valid test grant.
+      throw StateError('Loja indisponível.');
+    }
     if (rows.isNotEmpty) _awaitingReceipt = true;
     _retryNeeded = pending || _awaitingReceipt || !playAvailable;
     final response = await _post('/verify', rows);
@@ -433,10 +554,14 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         (demo && response['billing'] != false)) {
       throw StateError('Conta inválida');
     }
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final now = _now;
     final remaining = (response['until'] as int) - now;
     final granted = response['plus'] == true && remaining > 0;
-    _grantUntil = granted ? response['until'] as int : 0;
+    final hadGrant = _grantUntil != 0;
+    _checkedAt = now;
+    _testGrant = granted && response['licenseTest'] == true;
+    _grantUntil =
+        granted ? now + min(remaining, _testGrant ? 300 : _offlineLimit) : 0;
     _plan = granted ? Plan.plus : Plan.free;
     subscribed = !demo && granted && response['subscription'] == true;
     final status = response['purchaseStatus'];
@@ -463,15 +588,8 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
             _awaitingReceipt ||
             _receiptStatus == 'unconfirmed' ||
             !playAvailable);
-    _expiry?.cancel();
-    if (granted) {
-      _expiry = Timer(Duration(seconds: min(remaining, 86400)), () {
-        _plan = Plan.free;
-        verified = false;
-        notifyListeners();
-        unawaited(refresh());
-      });
-    }
+    _watchGrant();
+    if (!demo && (granted || hadGrant)) await _storeSession();
     if (demo) {
       if (!granted) {
         _reset();
@@ -544,9 +662,11 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       verified = false;
       _retryNeeded = connected;
-      message = checkingPurchase
-          ? 'O pedido ainda não foi confirmado. Verifique a conexão e consulte a compra novamente sem pagar outra vez.'
-          : 'Não foi possível atualizar o plano. Confira a conta e a conexão.';
+      message = _hasGrant
+          ? 'Plus disponível neste aparelho. A verificação será repetida quando houver conexão.'
+          : checkingPurchase
+              ? 'O pedido ainda não foi confirmado. Verifique a conexão e consulte a compra novamente sem pagar outra vez.'
+              : 'Não foi possível atualizar o plano. Confira a conta e a conexão.';
     } finally {
       _finish();
     }
@@ -611,16 +731,24 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  void _scheduleCheck() {
+    _refresh?.cancel();
+    // The grant deadline already triggers a refresh after seven days,
+    // or sooner if the paid period or test receipt ends first.
+    if (_hasGrant) return;
+    _refresh =
+        Timer(Duration(minutes: pending || !verified ? 5 : 360), refresh);
+  }
+
   void _finish() {
     busy = false;
     _refresh?.cancel();
     _retry?.cancel();
-    if (connected && _retryNeeded && _attempt < _delays.length) {
+    if (connected && !_hasGrant && _retryNeeded && _attempt < _delays.length) {
       _retry = Timer(Duration(seconds: _delays[_attempt++]), refresh);
     } else if (connected) {
       if (!_retryNeeded) _attempt = 0;
-      _refresh =
-          Timer(Duration(minutes: pending || !verified ? 5 : 360), refresh);
+      _scheduleCheck();
     }
     notifyListeners();
     if (_rerun) {

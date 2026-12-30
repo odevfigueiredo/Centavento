@@ -330,6 +330,8 @@ class _MigrationPageState extends State<MigrationPage> {
     final confirmation = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          actionsAlignment: MainAxisAlignment.center,
+          actionsOverflowAlignment: OverflowBarAlignment.center,
                 scrollable: true,
                 title: Text(_fromBackup
                     ? 'Importar pendências?'
@@ -340,10 +342,10 @@ class _MigrationPageState extends State<MigrationPage> {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Voltar')),
+                      child: const Text('Voltar', textAlign: TextAlign.center)),
                   FilledButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Importar'))
+                      child: const Text('Importar', textAlign: TextAlign.center))
                 ]));
     if (confirmation != true || !mounted) return;
     setState(() {
@@ -396,19 +398,19 @@ class _MigrationPageState extends State<MigrationPage> {
         _heading(context, Icons.file_upload_outlined, 'Importar histórico',
             'Abra um CSV para conferir os lançamentos e as contas antes de importar.',
             glyph: 'import'),
-        Wrap(spacing: 12, runSpacing: 12, children: [
+        Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 12, children: [
           FilledButton.icon(
               onPressed: busy ? null : choose,
               icon: const Icon(Icons.upload_file_outlined),
-              label: const Text('Selecionar CSV')),
+              label: const Text('Selecionar CSV', textAlign: TextAlign.center)),
           OutlinedButton.icon(
               onPressed: busy ? null : () => choose(fromBackup: true),
               icon: const Icon(Icons.event_available_outlined),
-              label: const Text('Importar Por vir de um backup')),
+              label: const Text('Importar Por vir de um backup', textAlign: TextAlign.center)),
           OutlinedButton.icon(
               onPressed: busy ? null : () => importDB(context),
               icon: const Icon(Icons.storage_outlined),
-              label: const Text('Restaurar backup SQLite')),
+              label: const Text('Restaurar backup SQLite', textAlign: TextAlign.center)),
         ]),
         const SizedBox(height: 20),
         _Notice(
@@ -502,7 +504,7 @@ class _MigrationPageState extends State<MigrationPage> {
             FilledButton.icon(
                 onPressed: !busy && accepted ? commit : null,
                 icon: const Icon(Icons.check_rounded),
-                label: const Text('Conferir e importar')),
+                label: const Text('Conferir e importar', textAlign: TextAlign.center)),
           ] else if (_fromBackup && plan!.errors.isEmpty)
             const Text('Nenhum lançamento Por vir em aberto neste backup.')
           else
@@ -579,12 +581,12 @@ class DataPage extends StatelessWidget {
         const ExportCSV(),
         const SizedBox(height: 8),
         Align(
-          alignment: AlignmentDirectional.centerStart,
+          alignment: Alignment.center,
           child: OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const DuplicateReviewPage())),
             icon: const Icon(Icons.rule_rounded),
-            label: const Text('Revisar coincidências'),
+            label: const Text('Revisar coincidências', textAlign: TextAlign.center),
           ),
         ),
       ]);

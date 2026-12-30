@@ -46,10 +46,10 @@ class NextWidget : CentaventoWidget(Panel.Next)
 class LateWidget : CentaventoWidget(Panel.Late)
 class TodayWidget : CentaventoWidget(Panel.Today)
 
-private const val OPEN = "br.com.jonatha.lume.WIDGET"
+internal const val OPEN = "br.com.jonatha.lume.WIDGET"
 private const val HIDE = "br.com.jonatha.lume.HIDE"
-private const val KEY = "widgetId"
-private const val TAP = "tap"
+internal const val KEY = "widgetId"
+internal const val TAP = "tap"
 private val taps = listOf("open", "settings", "expense", "income", "transfer", "row0", "row1", "row2")
 
 private fun Context.store() = getSharedPreferences("centavento.panels.v1", Context.MODE_PRIVATE)
@@ -152,10 +152,16 @@ private fun update(context: Context, panel: Panel, id: Int) {
             val hide = Intent(HIDE).setComponent(receiver).putExtra(KEY, id)
             PendingIntent.getBroadcast(context, id, hide, flags)
         } else {
-            val open = Intent(context, MainActivity::class.java).setAction(OPEN)
+            // Only an explicit, private tap target needs the launcher's source
+            // bounds. Editing, hiding and direct navigation stay immutable.
+            val detect = paid && tap != "settings"
+            val target = if (detect) WidgetTapActivity::class.java else MainActivity::class.java
+            val open = Intent(context, target).setAction(OPEN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(KEY, id).putExtra(TAP, tap)
-            PendingIntent.getActivity(context, id * 10 + taps.indexOf(tap), open, flags)
+            val mode = if (!detect) flags else PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            PendingIntent.getActivity(context, id * 10 + taps.indexOf(tap), open, mode)
         }
     }
     manager.updateAppWidget(id, card.layout(manager.getAppWidgetOptions(id)))

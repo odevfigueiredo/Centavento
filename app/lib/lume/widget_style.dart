@@ -74,6 +74,22 @@ IconData panelIcon(PanelKind k) => switch (k) {
       PanelKind.Today => Icons.receipt_long_outlined,
     };
 
+enum PanelBackground {
+  waves('Ondas', 'Waves'),
+  hills('Horizonte', 'Horizon'),
+  dots('Pontos', 'Dots'),
+  gradient('Degradê', 'Gradient'),
+  solid('Liso', 'Solid'),
+  none('Sem fundo', 'No background');
+
+  const PanelBackground(this.pt, this.en);
+  final String pt, en;
+}
+
+enum PanelPosition { start, center, end }
+
+typedef PanelColors = ({Color base, Color tint, Color ink, Color accent});
+
 class WidgetStyle {
   WidgetStyle();
   PanelPalette palette = PanelPalette.jade;
@@ -81,7 +97,36 @@ class WidgetStyle {
   PanelFont font = PanelFont.sans;
   PanelSymbol symbol = PanelSymbol.auto;
   int size = 100;
-  bool detail = true, art = true, centered = false;
+  bool detail = true, art = true, border = true, follow = false;
+  bool showIcon = true, showTitle = true, showValue = true, showProgress = true;
+  bool valueFirst = false;
+  int titleSize = 100, detailSize = 100;
+  int? backgroundColor, textColor, iconColor;
+  PanelBackground background = PanelBackground.waves;
+  PanelPosition horizontal = PanelPosition.start,
+      vertical = PanelPosition.center;
+  PanelPosition? titleAlign, valueAlign, noteAlign;
+  bool get centered => horizontal == PanelPosition.center;
+  set centered(bool v) =>
+      horizontal = v ? PanelPosition.center : PanelPosition.start;
+  PanelBackground get surface => !art && background == PanelBackground.waves
+      ? PanelBackground.gradient
+      : background;
+  PanelColors colors([Map<String, Object>? theme]) {
+    int resolve(String key, int fallback) =>
+        follow && theme?[key] is int ? theme![key] as int : fallback;
+    final base = Color(backgroundColor ?? resolve('base', palette.start));
+    final accent = Color(iconColor ?? resolve('accent', palette.highlight));
+    return (
+      base: base,
+      tint: backgroundColor == null
+          ? Color(resolve('tint', palette.end))
+          : Color.alphaBlend(accent.withOpacity(.14), base),
+      ink: Color(textColor ?? resolve('ink', palette.text)),
+      accent: accent
+    );
+  }
+
   WidgetStyle.from(Object? saved) {
     if (saved is! Map) return;
     T option<T extends Enum>(String key, List<T> options) =>
@@ -94,7 +139,34 @@ class WidgetStyle {
     if (scale is int) size = scale.clamp(80, 130);
     detail = saved['detail'] != false;
     art = saved['art'] != false;
-    centered = saved['centered'] == true;
+    background = option('background', PanelBackground.values);
+    border = saved['border'] != false;
+    follow = saved['follow'] == true;
+    showIcon = saved['showIcon'] != false;
+    showTitle = saved['showTitle'] != false;
+    showValue = saved['showValue'] != false;
+    if (!showTitle && !showIcon && !showValue) showValue = true;
+    showProgress = saved['showProgress'] != false;
+    valueFirst = saved['valueFirst'] == true;
+    int percent(String k) =>
+        saved[k] is int ? (saved[k] as int).clamp(80, 130) : 100;
+    titleSize = percent('titleSize');
+    detailSize = percent('detailSize');
+    int? color(String k) =>
+        saved[k] is int ? (saved[k] as int) | 0xff000000 : null;
+    backgroundColor = color('backgroundColor');
+    textColor = color('textColor');
+    iconColor = color('iconColor');
+    PanelPosition? position(String k) =>
+        PanelPosition.values.where((p) => p.name == saved[k]).firstOrNull;
+    horizontal = position('horizontal') ??
+        (saved['centered'] == true
+            ? PanelPosition.center
+            : PanelPosition.start);
+    vertical = position('vertical') ?? PanelPosition.center;
+    titleAlign = position('titleAlign');
+    valueAlign = position('valueAlign');
+    noteAlign = position('noteAlign');
   }
   IconData icon(PanelKind k) =>
       symbol == PanelSymbol.auto ? panelIcon(k) : symbol.icon;
@@ -107,6 +179,24 @@ class WidgetStyle {
         'detail': detail,
         'art': art,
         'centered': centered,
+        'horizontal': horizontal.name,
+        'vertical': vertical.name,
+        if (titleAlign != null) 'titleAlign': titleAlign!.name,
+        if (valueAlign != null) 'valueAlign': valueAlign!.name,
+        if (noteAlign != null) 'noteAlign': noteAlign!.name,
+        'titleSize': titleSize,
+        'detailSize': detailSize,
+        'showTitle': showTitle,
+        'showValue': showValue,
+        'showIcon': showIcon,
+        'showProgress': showProgress,
+        'valueFirst': valueFirst,
+        'border': border,
+        'follow': follow,
+        'background': surface.name,
+        if (backgroundColor != null) 'backgroundColor': backgroundColor!,
+        if (textColor != null) 'textColor': textColor!,
+        if (iconColor != null) 'iconColor': iconColor!,
         'base': palette.start,
         'tint': palette.end,
         'accent': palette.highlight,
@@ -129,14 +219,19 @@ class PanelSample extends StatelessWidget {
       required this.kind,
       required this.style,
       this.name,
+      this.appColors,
+      this.quickAction = 'expense',
       this.grid});
   final PanelKind kind;
   final WidgetStyle style;
   final String? name, grid;
+  final String quickAction;
+  final Map<String, Object>? appColors;
 
   @override
   Widget build(BuildContext context) {
-    final p = style.palette;
+    final p = style.colors(appColors);
+    final clear = style.surface == PanelBackground.none;
     final en = Localizations.localeOf(context).languageCode == 'en';
     String t(String pt, String eng) => en ? eng : pt;
     final currency = en ? r'$' : r'R$ ';
@@ -251,7 +346,8 @@ class PanelSample extends StatelessWidget {
         ],
       _ => <(String, String)>[]
     };
-    final align = style.centered ? Alignment.center : Alignment.centerLeft;
+    Alignment align(PanelPosition? value) =>
+        Alignment(((value ?? style.horizontal).index - 1).toDouble(), 0);
     return Align(
         heightFactor: 1,
         child: LayoutBuilder(builder: (context, limits) {
@@ -277,191 +373,250 @@ class PanelSample extends StatelessWidget {
               grid != null && lines >= 3 && style.detail && h > 196;
           final quick = kind == PanelKind.Quick;
           final single = quick && cols == 1;
-          return RepaintBoundary(
-              child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  width: w,
-                  constraints: BoxConstraints(minHeight: h),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                      gradient: LinearGradient(
+          final ink = p.ink;
+          final shadows = clear
+              ? const [
+                  Shadow(color: Colors.black87, blurRadius: 4),
+                  Shadow(color: Colors.white38, blurRadius: 1)
+                ]
+              : null;
+          Widget label(String text, double size, Color color,
+                  {bool bold = false}) =>
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text,
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontFamily: style.font.family,
+                          color: color,
+                          shadows: shadows,
+                          height: 1.16,
+                          fontSize: size,
+                          fontWeight:
+                              bold ? FontWeight.w700 : FontWeight.w500)));
+          final heading = Align(
+              heightFactor: 1,
+              alignment: align(style.titleAlign),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (style.showIcon)
+                  Container(
+                      width: tiny ? 20 : 30,
+                      height: tiny ? 20 : 30,
+                      decoration: BoxDecoration(
+                          color: clear ? null : p.accent.withOpacity(.16),
+                          borderRadius: BorderRadius.circular(10)),
+                      child: Icon(style.icon(kind),
+                          size: tiny ? 16 : 21,
+                          color: p.accent,
+                          shadows: shadows)),
+                if (style.showTitle && style.showIcon) const SizedBox(width: 8),
+                if (style.showTitle)
+                  Flexible(
+                      child: label(title, 14 * style.titleSize / 100, ink,
+                          bold: true))
+              ]));
+          final value = Align(
+              heightFactor: 1,
+              alignment: align(style.valueAlign),
+              child: label(
+                  amount,
+                  (tiny
+                          ? 18
+                          : short
+                              ? 24
+                              : 30) *
+                      style.size /
+                      100,
+                  ink,
+                  bold: true));
+          final main = [
+            if (style.showTitle || style.showIcon) heading,
+            if (style.showValue) value
+          ];
+          final linesOfText = <Widget>[
+            ...(style.valueFirst ? main.reversed : main),
+            if (progress > 0 && !tiny && style.showProgress && style.showValue)
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: LinearProgressIndicator(
+                      value: progress,
+                      color: p.accent,
+                      backgroundColor: ink.withOpacity(.14),
+                      minHeight: 6)),
+            if (style.detail && !tiny)
+              Align(
+                  heightFactor: 1,
+                  alignment: align(style.noteAlign),
+                  child: label(note, 12 * style.detailSize / 100, p.accent)),
+            if (expanded && style.showValue)
+              for (final row in rows)
+                Row(children: [
+                  Expanded(
+                      child: Align(
+                          alignment: Alignment.centerLeft,
+                          child:
+                              label(row.$1, 13 * style.detailSize / 100, ink))),
+                  const SizedBox(width: 6),
+                  Flexible(
+                      child: label(
+                          row.$2, 14 * style.detailSize / 100, p.accent,
+                          bold: true))
+                ])
+          ];
+          final actions = [
+            (Icons.north_east_rounded, t('Despesa', 'Expense')),
+            (Icons.south_west_rounded, t('Receita', 'Income')),
+            (Icons.swap_horiz_rounded, t('Transferir', 'Transfer'))
+          ];
+          final index = quickAction == 'income'
+              ? 1
+              : quickAction == 'transfer'
+                  ? 2
+                  : 0;
+          Widget shortcut(int i) => Expanded(
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (style.showIcon)
+                      Icon(
+                          single && (style.symbol != PanelSymbol.auto || i == 0)
+                              ? style.icon(kind)
+                              : actions[i].$1,
+                          color: p.accent,
+                          shadows: shadows,
+                          size: (single ? 28 : 21) * style.size / 100),
+                    if (!style.showIcon ||
+                        (!single && style.detail && cols >= 4))
+                      label(actions[i].$2, 14 * style.size / 100, ink,
+                          bold: true)
+                  ])));
+          final card = AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              width: w,
+              height: h,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                  gradient: clear
+                      ? null
+                      : LinearGradient(
                           begin: Alignment.bottomLeft,
                           end: Alignment.topRight,
-                          colors: [Color(p.start), Color(p.end)]),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: p.accent.withOpacity(.24))),
-                  child: CustomPaint(
-                      painter: style.art ? _Contours(p.accent) : null,
-                      child: Padding(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: short ? 10 : 18,
-                              vertical: tiny
-                                  ? 7
-                                  : short
-                                      ? 12
-                                      : 16),
-                          child: quick
-                              ? Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                      if (single)
-                                        Icon(style.icon(kind),
-                                            color: p.accent, size: 29)
-                                      else
-                                        for (final (symbol, label) in [
-                                          (
-                                            Icons.north_east_rounded,
-                                            t('Despesa', 'Expense')
-                                          ),
-                                          (
-                                            Icons.south_west_rounded,
-                                            t('Receita', 'Income')
-                                          ),
-                                          if (cols >= 4)
-                                            (
-                                              Icons.swap_horiz_rounded,
-                                              t('Transferir', 'Transfer')
-                                            )
-                                        ])
-                                          Flexible(
-                                              child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                Icon(symbol,
-                                                    color: p.accent, size: 22),
-                                                if (style.detail && cols >= 4)
-                                                  FittedBox(
-                                                      child: Text(label,
-                                                          style: TextStyle(
-                                                              color: p.ink,
-                                                              fontFamily: style
-                                                                  .font.family,
-                                                              fontSize: 14 *
-                                                                  style.size /
-                                                                  100)))
-                                              ])),
-                                    ])
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: style.centered
-                                      ? CrossAxisAlignment.center
-                                      : CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                      Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                                width: tiny ? 20 : 32,
-                                                height: tiny ? 20 : 32,
-                                                decoration: BoxDecoration(
-                                                    color: p.accent
-                                                        .withOpacity(.16),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            11)),
-                                                child: Icon(style.icon(kind),
-                                                    color: p.accent,
-                                                    size: tiny ? 15 : 21)),
-                                            const SizedBox(width: 9),
-                                            Flexible(
-                                                child: Text(title,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    maxLines: 1,
-                                                    style: TextStyle(
-                                                        color: p.ink,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        fontSize: 14)))
-                                          ]),
-                                      SizedBox(
-                                          height: tiny
-                                              ? 3
-                                              : short
-                                                  ? 6
-                                                  : 12),
-                                      FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          alignment: align,
-                                          child: Text(amount,
-                                              maxLines: 1,
-                                              style: TextStyle(
-                                                  fontFamily: style.font.family,
-                                                  color: p.ink,
-                                                  fontWeight: FontWeight.w700,
-                                                  height: 1.12,
-                                                  fontSize: (tiny
-                                                          ? 19
-                                                          : short
-                                                              ? 25
-                                                              : 31) *
-                                                      style.size /
-                                                      100))),
-                                      if (progress > 0 && !tiny) ...[
-                                        const SizedBox(height: 10),
-                                        ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                            child: LinearProgressIndicator(
-                                                value: progress,
-                                                color: p.accent,
-                                                backgroundColor:
-                                                    p.ink.withOpacity(.14),
-                                                minHeight: 6))
-                                      ],
-                                      if (style.detail && !tiny) ...[
-                                        SizedBox(height: short ? 5 : 9),
-                                        Text(note,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                                color: p.accent,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w500))
-                                      ],
-                                      if (expanded)
-                                        for (final row in rows)
-                                          Padding(
-                                              padding: const EdgeInsets.only(
-                                                  top: 11),
-                                              child: Row(children: [
-                                                Expanded(
-                                                    child: Text(row.$1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        maxLines: 1,
-                                                        style: TextStyle(
-                                                            color: p.ink,
-                                                            fontSize: 13))),
-                                                const SizedBox(width: 6),
-                                                Expanded(
-                                                    child: FittedBox(
-                                                        fit: BoxFit.scaleDown,
-                                                        alignment: Alignment
-                                                            .centerRight,
-                                                        child: Text(row.$2,
-                                                            style: TextStyle(
-                                                                color: p.accent,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                                fontSize: 14))))
-                                              ])),
-                                    ])))));
+                          colors: [
+                              p.base,
+                              style.surface == PanelBackground.solid
+                                  ? p.base
+                                  : p.tint
+                            ]),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                      color: style.border
+                          ? p.accent.withOpacity(.32)
+                          : Colors.transparent)),
+              child: CustomPaint(
+                  painter: PanelPattern(p.accent, style.surface),
+                  child: Padding(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: quick
+                              ? 3
+                              : short
+                                  ? 10
+                                  : 16,
+                          vertical: tiny
+                              ? 3
+                              : short
+                                  ? 8
+                                  : 12),
+                      child: quick
+                          ? Row(children: [
+                              if (single)
+                                shortcut(index)
+                              else ...[
+                                shortcut(0),
+                                shortcut(1),
+                                if (cols >= 4) shortcut(2)
+                              ]
+                            ])
+                          : Column(
+                              mainAxisAlignment: [
+                                MainAxisAlignment.start,
+                                MainAxisAlignment.center,
+                                MainAxisAlignment.end
+                              ][style.vertical.index],
+                              children: [
+                                  for (int i = 0; i < linesOfText.length; i++)
+                                    Flexible(
+                                        fit: FlexFit.loose,
+                                        flex: linesOfText[i] == value
+                                            ? 36
+                                            : linesOfText[i] == heading
+                                                ? 32
+                                                : 20,
+                                        child: Padding(
+                                            padding: EdgeInsets.only(
+                                                top: i == 0
+                                                    ? 0
+                                                    : tiny
+                                                        ? 2
+                                                        : short
+                                                            ? 4
+                                                            : 8),
+                                            child: linesOfText[i]))
+                                ]))));
+          return RepaintBoundary(
+              child: clear
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xff395668),
+                                Color(0xff49647c),
+                                Color(0xff756481)
+                              ])),
+                      child: card)
+                  : card);
         }));
   }
 }
 
-class _Contours extends CustomPainter {
-  const _Contours(this.color);
+class PanelPattern extends CustomPainter {
+  const PanelPattern(this.color, this.background);
+  final PanelBackground background;
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    if (background == PanelBackground.hills) {
+      for (final i in [0.0, 1.0, 2.0]) {
+        final y = h * (.55 + i * .14);
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, y + h * .17)
+              ..cubicTo(
+                  w * .42, y + h * .58, w * .68, y - h * .42, w, y - h * .2)
+              ..lineTo(w, h)
+              ..lineTo(0, h)
+              ..close(),
+            Paint()..color = color.withOpacity(.06 + i * .026));
+      }
+      canvas.drawCircle(Offset(w * .84, h * .24), math.min(h * .11, w * .09),
+          Paint()..color = color.withOpacity(.2));
+      return;
+    }
+    if (background == PanelBackground.dots) {
+      for (double x = w - 9; x > 0; x -= 13) {
+        for (double y = 10; y < h; y += 13) {
+          canvas.drawCircle(Offset(x, y), 1.5,
+              Paint()..color = color.withOpacity(.04 + .22 * x / w));
+        }
+      }
+      return;
+    }
+    if (background != PanelBackground.waves) return;
     canvas.translate(size.width * .9, size.height * .24);
     canvas.rotate(-.5);
     final pen = Paint()
@@ -491,5 +646,6 @@ class _Contours extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Contours old) => color != old.color;
+  bool shouldRepaint(PanelPattern old) =>
+      color != old.color || background != old.background;
 }

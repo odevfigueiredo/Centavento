@@ -613,7 +613,7 @@ class _WindowsCreateMenuState extends State<_WindowsCreateMenu> {
                 icon: const CentaventoGlyph(
                     name: 'new-entry', fallback: Icons.add_rounded, size: 18),
                 label: Text(copy('Novo lançamento', 'New transaction'),
-                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
                 onPressed: () => openNavigationTransaction(context),
               ),
             ),

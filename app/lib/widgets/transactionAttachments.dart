@@ -142,6 +142,8 @@ class TransactionAttachments extends StatelessWidget {
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            actionsAlignment: MainAxisAlignment.center,
+            actionsOverflowAlignment: OverflowBarAlignment.center,
             title: Text(
               file.fileName,
               maxLines: 2,
@@ -162,7 +164,7 @@ class TransactionAttachments extends StatelessWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text('close'.tr()),
+                child: Text('close'.tr(), textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -363,11 +365,11 @@ class TransactionAttachments extends StatelessWidget {
                     title: Text(_text(context, 'Falha ao listar anexos.',
                         'Could not list attachments.')),
                     subtitle: Align(
-                      alignment: AlignmentDirectional.centerStart,
+                      alignment: Alignment.center,
                       child: TextButton(
                         onPressed: draft._retrySaved,
                         child: Text(
-                            _text(context, 'Tentar novamente', 'Try again')),
+                            _text(context, 'Tentar novamente', 'Try again'), textAlign: TextAlign.center),
                       ),
                     ),
                   );

@@ -560,6 +560,7 @@ class _InstallmentsPageState extends State<InstallmentsPage> {
                         padding: const EdgeInsetsDirectional.symmetric(
                             horizontal: 12, vertical: 4),
                         child: Wrap(
+                          alignment: WrapAlignment.center,
                           spacing: 8,
                           runSpacing: 4,
                           children: [
@@ -572,7 +573,7 @@ class _InstallmentsPageState extends State<InstallmentsPage> {
                                     false),
                               ),
                               icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Editar toda a série'),
+                              label: const Text('Editar toda a série', textAlign: TextAlign.center),
                             ),
                             if (pending.isNotEmpty &&
                                 pending.length != rows.length)
@@ -585,7 +586,7 @@ class _InstallmentsPageState extends State<InstallmentsPage> {
                                       false),
                                   includePaid: false,
                                 ),
-                                child: const Text('Só as pendentes'),
+                                child: const Text('Só as pendentes', textAlign: TextAlign.center),
                               ),
                           ],
                         ),
@@ -806,6 +807,8 @@ class _InstallmentDialogState extends State<_InstallmentDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
         title: Text(_editing
             ? widget.includePaid
                 ? 'Editar toda a série'
@@ -926,7 +929,7 @@ class _InstallmentDialogState extends State<_InstallmentDialog> {
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _simulate,
                   icon: const Icon(Icons.insights_rounded),
-                  label: const Text('Simular antes de salvar'),
+                  label: const Text('Simular antes de salvar', textAlign: TextAlign.center),
                 ),
               if (_editing) ...[
                 const SizedBox(height: 8),
@@ -966,10 +969,10 @@ class _InstallmentDialogState extends State<_InstallmentDialog> {
         actions: [
           TextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
-              child: const Text('Cancelar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: _busy ? null : _save,
-              child: Text(_editing ? 'Salvar parcelas' : 'Criar parcelas')),
+              child: Text(_editing ? 'Salvar parcelas' : 'Criar parcelas', textAlign: TextAlign.center)),
         ],
       );
 }
@@ -1022,10 +1025,10 @@ class _UpcomingForecastCardState extends State<UpcomingForecastCard> {
           children: [
             Text('Próximos pagamentos', style: theme.textTheme.titleLarge),
             const SizedBox(height: 10),
-            Wrap(spacing: 6, runSpacing: 5, children: [
+            Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 5, children: [
               for (final period in _Period.values)
                 ChoiceChip(
-                    label: Text(labels[period]!),
+                    label: Text(labels[period]!, textAlign: TextAlign.center),
                     selected: period == _period,
                     onSelected: (_) => setState(() => _period = period)),
             ]),
@@ -1073,7 +1076,7 @@ class _UpcomingForecastCardState extends State<UpcomingForecastCard> {
             TextButton.icon(
               onPressed: () => pushRoute(context, const InstallmentsPage()),
               icon: const Icon(Icons.receipt_long_outlined),
-              label: const Text('Gerenciar parcelas'),
+              label: const Text('Gerenciar parcelas', textAlign: TextAlign.center),
             ),
           ],
         ),

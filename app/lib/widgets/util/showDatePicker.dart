@@ -323,7 +323,7 @@ class _DateRangePickerPopupState extends State<DateRangePickerPopup> {
                       ),
                     Expanded(
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Tappable(
                             onTap: () => Navigator.pop(context),

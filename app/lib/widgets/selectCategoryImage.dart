@@ -216,6 +216,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 6,
             runSpacing: 4,
             children: [
@@ -224,7 +225,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
                   avatar: !fullStyle && pack != _IconPack.line
                       ? const Icon(Icons.lock_outline, size: 16)
                       : null,
-                  label: Text(pack.text),
+                  label: Text(pack.text, textAlign: TextAlign.center),
                   selected: _pack == pack,
                   onSelected: (_) => _changePack(pack),
                 ),
@@ -238,7 +239,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
               OutlinedButton.icon(
                 onPressed: _openEmojiPicker,
                 icon: const Icon(Icons.emoji_emotions_outlined),
-                label: const Text('Abrir painel de emojis'),
+                label: const Text('Abrir painel de emojis', textAlign: TextAlign.center),
               ),
             const Text('Toque no campo para usar o teclado ou cole um emoji.'),
             const SizedBox(height: 10),
@@ -269,7 +270,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
             FilledButton.icon(
               onPressed: _chooseEmoji,
               icon: const Icon(Icons.emoji_emotions_outlined),
-              label: const Text('Usar emoji'),
+              label: const Text('Usar emoji', textAlign: TextAlign.center),
             ),
           ] else ...[
             TextInput(
@@ -284,6 +285,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
             if (glyphs.isNotEmpty) ...[
               if (query.isEmpty) ...[
                 Wrap(
+                  alignment: WrapAlignment.center,
                   spacing: 8,
                   runSpacing: 4,
                   children: [
@@ -292,7 +294,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
                       ...centaventoCategoryGlyphGroups.keys,
                     ])
                       ChoiceChip(
-                        label: Text(group ?? 'Todos'),
+                        label: Text(group ?? 'Todos', textAlign: TextAlign.center),
                         selected: _collection == group,
                         onSelected: (_) => setState(() => _collection = group),
                       ),
@@ -301,6 +303,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
                 const SizedBox(height: 8),
               ],
               Wrap(
+                alignment: WrapAlignment.center,
                 spacing: 6,
                 runSpacing: 6,
                 children: [
@@ -356,6 +359,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
                 title: const Text('Nomes da biblioteca'),
                 children: [
                   Wrap(
+                    alignment: WrapAlignment.center,
                     children: [
                       for (final icon in illustrated)
                         Tooltip(

@@ -163,6 +163,15 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <activity android:name=".WidgetTapActivity" android:exported="false"
+            android:theme="@style/WidgetTapTheme" android:excludeFromRecents="true"
+            android:taskAffinity="" android:noHistory="true" />
+        <activity android:name=".WidgetConfigureActivity" android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <receiver android:name=".WidgetExpiry" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

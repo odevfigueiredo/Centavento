@@ -158,15 +158,17 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Remover aplicação?'),
         content: Text('“${position.name}” será removida da sua carteira.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Remover')),
+              child: const Text('Remover', textAlign: TextAlign.center)),
         ],
       ),
     );
@@ -226,7 +228,7 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                         FilledButton.tonalIcon(
                           onPressed: _edit,
                           icon: const Icon(Icons.add),
-                          label: const Text('Nova aplicação'),
+                          label: const Text('Nova aplicação', textAlign: TextAlign.center),
                         ),
                       ],
                     ),
@@ -350,11 +352,12 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                     sliver: SliverToBoxAdapter(
                       child: Wrap(
+                        alignment: WrapAlignment.center,
                         spacing: 8,
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: const Text('Carteira'),
+                            label: const Text('Carteira', textAlign: TextAlign.center),
                             avatar: const Icon(
                                 Icons.account_balance_wallet_outlined,
                                 size: 18),
@@ -367,7 +370,7 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                             },
                           ),
                           ChoiceChip(
-                            label: const Text('Simulador'),
+                            label: const Text('Simulador', textAlign: TextAlign.center),
                             avatar:
                                 const Icon(Icons.calculate_outlined, size: 18),
                             selected: _calculator,
@@ -488,6 +491,8 @@ class _PositionEditorState extends State<_PositionEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
         scrollable: true,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         title: Text(
@@ -558,10 +563,10 @@ class _PositionEditorState extends State<_PositionEditor> {
         actions: [
           TextButton(
               onPressed: _saving ? null : () => Navigator.pop(context),
-              child: const Text('Cancelar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Salvando…' : 'Salvar')),
+              child: Text(_saving ? 'Salvando…' : 'Salvar', textAlign: TextAlign.center)),
         ],
       );
 }
@@ -783,7 +788,7 @@ class _CompoundCalculatorState extends State<_CompoundCalculator> {
                     FilledButton.icon(
                       onPressed: _calculate,
                       icon: const Icon(Icons.calculate_outlined),
-                      label: const Text('Calcular projeção'),
+                      label: const Text('Calcular projeção', textAlign: TextAlign.center),
                     ),
                     if (_error != null)
                       Text(_error!,
@@ -873,10 +878,10 @@ class _ProjectionCard extends StatelessWidget {
           const Text(
               'Valores brutos estimados, antes de impostos, taxas e inflação.'),
           const SizedBox(height: 12),
-          Wrap(spacing: 8, children: [
+          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
             for (final item in InvestmentInterval.values)
               ChoiceChip(
-                label: Text('Visão ${item.label.toLowerCase()}'),
+                label: Text('Visão ${item.label.toLowerCase()}', textAlign: TextAlign.center),
                 selected: interval == item,
                 onSelected: (_) => onIntervalChanged(item),
               ),
@@ -935,6 +940,8 @@ class _ProjectionCard extends StatelessWidget {
             onPressed: () => showDialog<void>(
               context: context,
               builder: (context) => AlertDialog(
+                actionsAlignment: MainAxisAlignment.center,
+                actionsOverflowAlignment: OverflowBarAlignment.center,
                 title: Text('Evolução ${interval.label.toLowerCase()}'),
                 content: SizedBox(
                   height: 340,
@@ -956,12 +963,12 @@ class _ProjectionCard extends StatelessWidget {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Fechar'))
+                      child: const Text('Fechar', textAlign: TextAlign.center))
                 ],
               ),
             ),
             icon: const Icon(Icons.table_rows_outlined),
-            label: const Text('Detalhar projeção'),
+            label: const Text('Detalhar projeção', textAlign: TextAlign.center),
           ),
         ]),
       ),

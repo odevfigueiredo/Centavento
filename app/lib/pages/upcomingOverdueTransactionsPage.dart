@@ -223,6 +223,7 @@ class UpcomingOverdueTransactionsState
                   ),
                   const SizedBox(height: 12),
                   Wrap(
+                    alignment: WrapAlignment.center,
                     spacing: 8,
                     runSpacing: 6,
                     children: [
@@ -233,7 +234,7 @@ class UpcomingOverdueTransactionsState
                             null => 'all'.tr(),
                             false => 'upcoming'.tr(),
                             true => 'overdue'.tr(),
-                          }),
+                          }, textAlign: TextAlign.center),
                           onSelected: (_) => _selectStatus(status),
                         ),
                     ],
@@ -359,13 +360,14 @@ class ScheduledPeriodPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
+      alignment: WrapAlignment.center,
       spacing: 8,
       runSpacing: 6,
       children: [
         for (final candidate in ScheduledPeriod.values)
           ChoiceChip(
             selected: period == candidate,
-            label: Text(candidate.name.tr()),
+            label: Text(candidate.name.tr(), textAlign: TextAlign.center),
             onSelected: (selected) {
               if (selected) onChanged(candidate);
             },

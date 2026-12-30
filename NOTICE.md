@@ -50,6 +50,10 @@ com sessões separadas, sem Google Drive, pedidos ou credenciais de usuário,
 junto com uma lista opcional de testadores no serviço de contas.
 Essas mudanças são posteriores à distribuição interna do código 18.
 
+Em 30/12/2026, a Figueiredo Motion atualizou o Centavento 1.0 (28) com
+a verificação local temporária do Plus no Android, edição dos widgets
+por gestos, novos fundos, opções de texto e ícones e alinhamento dos botões.
+
 ## Créditos da obra original
 
 Centavento é um trabalho derivado do Cashew, de James Kokoska e colaboradores.

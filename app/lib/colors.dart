@@ -924,12 +924,20 @@ ThemeData generateThemeDataWithExtension(
             surfaceTintColor: Colors.transparent,
             shape: outlinedShape)
         : themeData.bottomSheetTheme,
+    textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(alignment: Alignment.center)),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(alignment: Alignment.center, shape: shape)),
+    iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(alignment: Alignment.center)),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+            alignment: Alignment.center,
             shape: shape,
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15))),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+            alignment: Alignment.center,
             shape: shape,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15))),
     popupMenuTheme: PopupMenuThemeData(

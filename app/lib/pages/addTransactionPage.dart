@@ -1338,6 +1338,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 ),
               ]),
               Wrap(
+                alignment: WrapAlignment.center,
                 spacing: 7,
                 runSpacing: 7,
                 children: [
@@ -1350,7 +1351,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                               .toString()
                               .toLowerCase()
                               .tr(),
-                          softWrap: true),
+                          softWrap: true, textAlign: TextAlign.center),
                       avatar: Icon(
                           switch (type) {
                             TransactionSpecialType.upcoming =>
@@ -1402,7 +1403,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               icon: const Icon(Icons.copy_all_rounded),
               label: Text(Localizations.localeOf(context).languageCode == 'pt'
                   ? 'Duplicar como pendente'
-                  : 'Duplicate as unpaid'),
+                  : 'Duplicate as unpaid', textAlign: TextAlign.center),
               onPressed: _duplicatePending,
             ),
           ),
@@ -1777,7 +1778,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                         showMoreOptions = true;
                       });
                     },
-                    label: Text("more-options".tr()),
+                    label: Text("more-options".tr(), textAlign: TextAlign.center),
                   ),
                 )
               : Column(
@@ -2703,7 +2704,7 @@ class _DateButtonState extends State<DateButton> {
               children: [
                 date,
                 Align(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: Alignment.center,
                   child: timeControl,
                 ),
               ],

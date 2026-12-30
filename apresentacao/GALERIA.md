@@ -1,6 +1,6 @@
 # Centavento em telas grandes
 
-[Voltar à página do projeto](../README.md) · Android 1.0 (18) · Figueiredo Motion
+[Voltar à página do projeto](../README.md) · Android 1.0 (28) · Figueiredo Motion
 
 As imagens usam registros fictícios. O mesmo mês aparece em dois tamanhos de tela, com os temas claro e escuro do aplicativo.
 
@@ -26,7 +26,9 @@ No Centavento, abra **Configurações → Utilitários → Widgets do Android**.
 
 O Grátis mostra o Saldo da conta principal em 4×2, com estilo fixo. Os dados ficam ocultos até você escolher **Exibir dados na tela inicial**. O bloqueio do app mantém os valores ocultos.
 
-O Plus inclui 11 widgets com três opções de tamanho inicial para cada um. A grade final depende do aparelho. Em cada widget, você pode escolher uma das seis paletas, trocar o ícone e ajustar o tamanho da fonte de 80% a 130%.
+O Plus inclui 11 widgets com três opções de tamanho inicial para cada um. A grade final depende do aparelho. Escolha um dos seis fundos, inclusive transparente, e use uma paleta, a cor do app ou cores próprias. É possível ocultar bordas e ícones e ajustar a posição, a visibilidade e o tamanho de cada texto de 80% a 130%.
+
+Um toque abre o atalho. Para personalizar um widget do Plus, dê dois toques ou mantenha pressionado e escolha **Editar** quando o Android oferecer essa ação. Você também pode entrar em **Configurações → Utilitários → Widgets do Android** e selecionar o widget instalado.
 
 | Widget | Tamanhos iniciais |
 |---|---|
@@ -44,10 +46,10 @@ O Plus inclui 11 widgets com três opções de tamanho inicial para cada um. A g
 
 ## Auditoria visual
 
-Para a capa, renderizamos o painel em 1360 × 850 e a tela de aparência em 390 × 779 com dados fictícios da [versão 1.0 (18)](../COMPILACAO.json). O painel mostra o mesmo saldo e fluxo mensal da galeria. A tela de aparência mostra o tema Esmeralda do plano Grátis.
+Para a capa, renderizamos o painel em 1360 × 850 e a tela de aparência em 390 × 779 com dados fictícios da [versão 1.0 (18)](https://github.com/odevfigueiredo/Centavento/tree/play-1.0-18). O painel mostra o mesmo saldo e fluxo mensal da galeria. A tela de aparência mostra o tema Esmeralda do plano Grátis.
 
 ## Plano de evolução
 
-Antes do teste fechado, vamos verificar a compatibilidade das bibliotecas de cobrança com a licença do aplicativo, testar a recuperação do Plus e conferir a restauração de backups em outro aparelho.
+Na versão 1.0 (28), os testes automatizados cobrem a recuperação do Plus, a expiração do acesso e os atalhos dos widgets. Ainda é importante conferir os gestos em diferentes telas iniciais do Android. A compatibilidade das bibliotecas de cobrança com a GPLv3 continua sem confirmação.
 
 [Privacidade](https://odevfigueiredo.github.io/Centavento-Play/privacidade.html) · [Exclusão de conta e dados](https://odevfigueiredo.github.io/Centavento-Play/exclusao.html) · [Suporte](mailto:figueiredomotion@gmail.com) · [Versões e código-fonte](https://odevfigueiredo.github.io/Centavento-Play/fontes.html)

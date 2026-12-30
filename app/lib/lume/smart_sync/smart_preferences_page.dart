@@ -28,6 +28,8 @@ class _PreferencesPageState extends State<_PreferencesPage> {
     await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
+          actionsAlignment: MainAxisAlignment.center,
+          actionsOverflowAlignment: OverflowBarAlignment.center,
               title: const Text('Diagnóstico local'),
               scrollable: true,
               insetPadding:
@@ -51,7 +53,7 @@ class _PreferencesPageState extends State<_PreferencesPage> {
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialog),
-                    child: const Text('Fechar'))
+                    child: const Text('Fechar', textAlign: TextAlign.center))
               ],
             ));
   }
@@ -156,7 +158,7 @@ class _PreferencesPageState extends State<_PreferencesPage> {
                 if (!c.status.canNotify)
                   OutlinedButton.icon(
                       icon: const Icon(Icons.notifications_outlined),
-                      label: const Text('Permitir avisos do Centavento'),
+                      label: const Text('Permitir avisos do Centavento', textAlign: TextAlign.center),
                       onPressed: c.busy ? null : c.requestNotifications),
                 SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -198,7 +200,7 @@ class _PreferencesPageState extends State<_PreferencesPage> {
                 OutlinedButton.icon(
                     onPressed: c.busy ? null : _test,
                     icon: const Icon(Icons.science_outlined),
-                    label: const Text('Testar serviço')),
+                    label: const Text('Testar serviço', textAlign: TextAlign.center)),
                 const _Notice(
                     'Notificações ocultas, encerramento forçado e economia de bateria podem impedir a captura. Verifique o acesso e a atividade em segundo plano nos ajustes do Android.'),
               ])),
@@ -346,7 +348,7 @@ class _SectionPageState extends State<_SectionPage> {
                             _Notice(problem ?? c.error!, error: true),
                           FilledButton(
                               onPressed: c.busy ? null : _save,
-                              child: const Text('Salvar alterações')),
+                              child: const Text('Salvar alterações', textAlign: TextAlign.center)),
                         ]))),
           ));
 }
@@ -433,7 +435,7 @@ class _Rules extends StatelessWidget {
               ])),
         OutlinedButton.icon(
             icon: const Icon(Icons.add),
-            label: const Text('Criar regra'),
+            label: const Text('Criar regra', textAlign: TextAlign.center),
             onPressed: c.categories.isEmpty
                 ? null
                 : () {
@@ -465,6 +467,8 @@ class _RuleEditorState extends State<_RuleEditor> {
   Widget build(BuildContext context) {
     final c = widget.c;
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(widget.original == null ? 'Nova regra' : 'Editar regra'),
@@ -498,7 +502,7 @@ class _RuleEditorState extends State<_RuleEditor> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar')),
+            child: const Text('Cancelar', textAlign: TextAlign.center)),
         FilledButton(
             onPressed: term.isEmpty || !c.categories.containsKey(category)
                 ? null
@@ -509,7 +513,7 @@ class _RuleEditorState extends State<_RuleEditor> {
                         categoryId: category!,
                         packageName: package,
                         operation: operation)),
-            child: const Text('Aplicar')),
+            child: const Text('Aplicar', textAlign: TextAlign.center)),
       ],
     );
   }

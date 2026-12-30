@@ -106,6 +106,8 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
     return await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
+            actionsAlignment: MainAxisAlignment.center,
+            actionsOverflowAlignment: OverflowBarAlignment.center,
             insetPadding:
                 const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
             scrollable: true,
@@ -117,10 +119,10 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(dialog),
-                  child: const Text('Cancelar')),
+                  child: const Text('Cancelar', textAlign: TextAlign.center)),
               FilledButton(
                   onPressed: () => Navigator.pop(dialog, true),
-                  child: Text(button)),
+                  child: Text(button, textAlign: TextAlign.center)),
             ],
           ),
         ) ??
@@ -298,12 +300,12 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                     FilledButton.icon(
                       onPressed: disabled ? null : () => _saveAs(data),
                       icon: const Icon(Icons.drive_file_move_outlined),
-                      label: const Text('Salvar em outra pasta'),
+                      label: const Text('Salvar em outra pasta', textAlign: TextAlign.center),
                     ),
                     OutlinedButton.icon(
                       onPressed: disabled ? null : () => _restoreFile(data),
                       icon: const Icon(Icons.file_open_outlined),
-                      label: const Text('Importar backup'),
+                      label: const Text('Importar backup', textAlign: TextAlign.center),
                     ),
                   ]),
                   const SizedBox(height: 10),
@@ -321,15 +323,15 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                             : 'Selecione o JSON de um cliente OAuth para computador.'),
                 children: [
                   if (Platform.isAndroid) ...[
-                    Wrap(spacing: 8, runSpacing: 6, children: [
+                    Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
                       FilledButton.tonalIcon(
                           onPressed: disabled ? null : () => _saveAs(data),
                           icon: const Icon(Icons.cloud_upload_outlined),
-                          label: const Text('Salvar via Android')),
+                          label: const Text('Salvar via Android', textAlign: TextAlign.center)),
                       OutlinedButton.icon(
                           onPressed: disabled ? null : () => _restoreFile(data),
                           icon: const Icon(Icons.cloud_download_outlined),
-                          label: const Text('Importar do Drive')),
+                          label: const Text('Importar do Drive', textAlign: TextAlign.center)),
                     ]),
                     const SizedBox(height: 8),
                     Text(playAccess.configured
@@ -343,11 +345,11 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                               (!playAccess.driveGranted ||
                                   playAccess.email != data.drive.account))))
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.center,
                       child: FilledButton.tonalIcon(
                         icon: const Icon(Icons.cloud_outlined),
                         onPressed: disabled ? null : () => _connectDrive(data),
-                        label: const Text('Conectar ao Google Drive'),
+                        label: const Text('Conectar ao Google Drive', textAlign: TextAlign.center),
                       ),
                     )
                   else if (data.drive.account != null) ...[
@@ -356,11 +358,11 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                     const SizedBox(height: 10),
                     _backupActions(data, BackupDestination.drive, disabled),
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.center,
                       child: TextButton(
                         onPressed:
                             disabled ? null : () => _act(data.disconnectDrive),
-                        child: const Text('Desconectar conta Google'),
+                        child: const Text('Desconectar conta Google', textAlign: TextAlign.center),
                       ),
                     ),
                   ],
@@ -461,19 +463,19 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                       FilledButton.icon(
                         onPressed: disabled ? null : () => _runSync(data),
                         icon: const Icon(Icons.sync_rounded),
-                        label: const Text('Sincronizar agora'),
+                        label: const Text('Sincronizar agora', textAlign: TextAlign.center),
                       ),
                     OutlinedButton.icon(
                       onPressed: disabled ? null : () => _pair(data),
                       icon: const Icon(Icons.dns_outlined),
                       label: Text(config == null
                           ? 'Conectar servidor'
-                          : 'Editar conexão'),
+                          : 'Editar conexão', textAlign: TextAlign.center),
                     ),
                     if (config != null)
                       TextButton.icon(
                         icon: const Icon(Icons.open_in_browser_rounded),
-                        label: const Text('Abrir no navegador'),
+                        label: const Text('Abrir no navegador', textAlign: TextAlign.center),
                         onPressed: disabled
                             ? null
                             : () => _act(() async {
@@ -490,7 +492,7 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                       TextButton(
                         onPressed:
                             disabled ? null : () => _act(data.disconnectNas),
-                        child: const Text('Desconectar'),
+                        child: const Text('Desconectar', textAlign: TextAlign.center),
                       ),
                   ]),
                 ],
@@ -534,12 +536,12 @@ class _FinanceDataControlsState extends State<FinanceDataControls> {
                       await data.makeBackup(destination);
                     }, success: 'Backup criado.'),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Criar backup'),
+            label: const Text('Criar backup', textAlign: TextAlign.center),
           ),
           OutlinedButton.icon(
             onPressed: disabled ? null : () => _openBackups(data, destination),
             icon: const Icon(Icons.history_rounded),
-            label: const Text('Ver cópias'),
+            label: const Text('Ver cópias', textAlign: TextAlign.center),
           ),
         ]),
       ],
@@ -559,6 +561,8 @@ class _BackupHistory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
         insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
         title: Text('Cópias · ${destination.label}'),
         content: SizedBox(
@@ -585,7 +589,7 @@ class _BackupHistory extends StatelessWidget {
                               onPressed: () => _select(
                                   context, backup, _BackupAction.restore),
                               icon: const Icon(Icons.restore_rounded),
-                              label: const Text('Restaurar'),
+                              label: const Text('Restaurar', textAlign: TextAlign.center),
                             ),
                             PopupMenuButton<_BackupAction>(
                               tooltip: 'Opções da cópia',
@@ -613,7 +617,7 @@ class _BackupHistory extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar')),
+              child: const Text('Fechar', textAlign: TextAlign.center)),
         ],
       );
 }
@@ -634,6 +638,7 @@ class _DataPanels extends StatelessWidget {
               .clamp(1, children.length);
           final width = (box.maxWidth - gap * (columns - 1)) / columns;
           return Wrap(
+            alignment: WrapAlignment.center,
             spacing: gap,
             children: [
               for (final child in children)
@@ -731,6 +736,8 @@ class _NasSettingsState extends State<_NasSettings> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
         insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
         scrollable: true,
         title: const Text('Conectar ao servidor'),
@@ -786,8 +793,8 @@ class _NasSettingsState extends State<_NasSettings> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar')),
-          FilledButton(onPressed: _submit, child: const Text('Conectar')),
+              child: const Text('Cancelar', textAlign: TextAlign.center)),
+          FilledButton(onPressed: _submit, child: const Text('Conectar', textAlign: TextAlign.center)),
         ],
       );
 }
@@ -918,6 +925,8 @@ class _ConflictReview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    actionsAlignment: MainAxisAlignment.center,
+    actionsOverflowAlignment: OverflowBarAlignment.center,
         insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
         title: const Text('Revisar alterações simultâneas'),
         content: SizedBox(
@@ -938,16 +947,16 @@ class _ConflictReview extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Agora não')),
+              child: const Text('Agora não', textAlign: TextAlign.center)),
           OutlinedButton(
             onPressed: () =>
                 Navigator.pop(context, NasConflictChoice.keepLocal),
-            child: const Text('Manter neste aparelho'),
+            child: const Text('Manter neste aparelho', textAlign: TextAlign.center),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(context, NasConflictChoice.useServer),
-            child: const Text('Usar versão do servidor'),
+            child: const Text('Usar versão do servidor', textAlign: TextAlign.center),
           ),
         ],
       );

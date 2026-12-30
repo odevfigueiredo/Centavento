@@ -83,10 +83,10 @@ Future<T?> openPopup<T extends Object?>(
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: OverflowBar(
-                  alignment: MainAxisAlignment.end,
+                  alignment: MainAxisAlignment.center,
                   spacing: 8,
                   overflowSpacing: 8,
-                  overflowAlignment: OverflowBarAlignment.end,
+                  overflowAlignment: OverflowBarAlignment.center,
                   children: [
                     if (onCancelLabel != null)
                       TextButton(
@@ -96,17 +96,17 @@ Future<T?> openPopup<T extends Object?>(
                             onCancelWithBoxContext(context);
                           }
                         },
-                        child: Text(onCancelLabel, textAlign: TextAlign.end),
+                        child: Text(onCancelLabel, textAlign: TextAlign.center),
                       ),
                     if (onExtraLabel != null)
                       OutlinedButton(
                         onPressed: onExtra,
-                        child: Text(onExtraLabel, textAlign: TextAlign.end),
+                        child: Text(onExtraLabel, textAlign: TextAlign.center),
                       ),
                     if (onSubmitLabel != null)
                       FilledButton(
                         onPressed: onSubmit,
-                        child: Text(onSubmitLabel, textAlign: TextAlign.end),
+                        child: Text(onSubmitLabel, textAlign: TextAlign.center),
                       ),
                   ],
                 ),
