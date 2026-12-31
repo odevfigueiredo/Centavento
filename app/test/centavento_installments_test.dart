@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/lume/installments.dart';
+import 'package:budget/lume/attachment_store.dart';
+import 'package:budget/widgets/transactionEntry/transactionEntryNote.dart';
 import 'package:budget/lume/category_types.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -277,6 +279,183 @@ void main() {
         throwsFormatException);
   });
 
+  test('conversão preserva cópia, chave, anexo e soma sem duplicar a despesa',
+      () async {
+    final db = FinanceDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final wallet = await db.into(db.wallets).insertReturning(
+        WalletsCompanion.insert(
+            walletPk: const Value('0'),
+            name: 'Banco',
+            order: 0,
+            currency: const Value('BRL')));
+    final category = await db.into(db.categories).insertReturning(
+        CategoriesCompanion.insert(
+            categoryPk: const Value('loja'), name: 'Compras', order: 0));
+    final first = DateTime(2024, 1, 31);
+    final original = await db.into(db.transactions).insertReturning(
+        TransactionsCompanion.insert(
+            transactionPk: const Value('cópia-ajuste_01'),
+            name: 'Cadeira',
+            note: 'Compra antiga',
+            amount: -10.01,
+            categoryFk: 'loja',
+            dateCreated: Value(first),
+            paid: const Value(true)));
+    final file = AttachmentFile.fromBytes(
+        'comprovante.txt', Uint8List.fromList([1, 2, 3]));
+    final store = AttachmentStore(db);
+    await store.apply(original.transactionPk, added: [file], removed: []);
+    final plans = InstallmentPlans(db);
+    Future<String> convert() => plans.create(
+        title: original.name,
+        totalMinor: 1001,
+        count: 3,
+        first: first,
+        wallet: wallet,
+        category: category,
+        draft: original,
+        original: original,
+        firstPaid: true);
+    final key = await convert();
+    expect(firstInstallmentId(key), original.transactionPk);
+    final rows = await (db.select(db.transactions)
+          ..orderBy([(t) => OrderingTerm.asc(t.dateCreated)]))
+        .get();
+    expect(rows.map((r) => (r.amount * 100).round()), [-334, -334, -333]);
+    expect(rows.map((r) => r.paid), [true, false, false]);
+    expect(rows.map((r) => r.dateCreated.day), [31, 29, 31]);
+    expect(rows.first.note, original.note);
+    expect(await store.read(rows.first.transactionPk, file.info), [1, 2, 3]);
+    expect((await plans.seriesFor(rows.first))?.rows, rows);
+    expect((await plans.seriesFor(rows.last))?.rows, rows);
+    await expectLater(convert(), throwsFormatException);
+    expect(await plans.renamePending(key, 'Escritório'), 2);
+    expect((await plans.watch().first).length, 3);
+    expect((await db.getTransactionFromPk(rows.first.transactionPk)).name,
+        '1/3 Cadeira');
+  });
+
+  testWidgets(
+      'descrição longa com anexo abre painel e permite converter a despesa antiga',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    sharedPreferences = await SharedPreferences.getInstance();
+    appStateSettings = await getDefaultPreferences();
+    appStateSettings.addAll({
+      'appAnimations': AppAnimations.disabled.index,
+      'notificationsUpcomingTransactions': false,
+      'hasOnboarded': true
+    });
+    final db = database = FinanceDatabase(NativeDatabase.memory());
+    final boundary = GlobalKey();
+    fixture.resize(tester, const Size(390, 844));
+    final (wallet, original) = (await tester.runAsync(() async {
+      final w = await db.into(db.wallets).insertReturning(
+          WalletsCompanion.insert(
+              walletPk: const Value('0'),
+              name: 'Conta principal',
+              order: 0,
+              currency: const Value('BRL')));
+      await db.into(db.categories).insert(CategoriesCompanion.insert(
+          categoryPk: const Value('loja'),
+          name: 'Casa',
+          iconName: const Value('centavento-home.png'),
+          order: 0));
+      final row = await db.into(db.transactions).insertReturning(
+          TransactionsCompanion.insert(
+              name: 'Mesa de jantar',
+              note: List.generate(
+                      55,
+                      (i) =>
+                          'Item ${i + 1} · Conferir os detalhes da entrega e da montagem no recibo.')
+                  .join('\n'),
+              amount: -1289.99,
+              categoryFk: 'loja',
+              dateCreated: Value(DateTime(2024, 2, 10)),
+              paid: const Value(true)));
+      final image = await rootBundle.load('assets/branding/centavento.png');
+      await AttachmentStore(db).apply(row.transactionPk, added: [
+        AttachmentFile.fromBytes(
+            'Recibo da compra.png', image.buffer.asUint8List())
+      ], removed: []);
+      return (w, row);
+    }))!;
+    try {
+      await tester.pumpWidget(fixture.Harness(
+          boundary: boundary,
+          wallets: [wallet],
+          textScale: 1,
+          page: Scaffold(
+              body: Builder(
+                  builder: (context) => Center(
+                      child: TextButton(
+                          onPressed: () => showTransactionDetails(
+                              context, original,
+                              category: 'Casa',
+                              onEdit: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) => AddTransactionPage(
+                                          routesToPopAfterDelete:
+                                              RoutesToPopAfterDelete.One,
+                                          transaction: original)))),
+                          child: const Text('Abrir detalhes')))))));
+      await fixture.waitVisible(tester, find.text('Abrir detalhes'));
+      await tester.tap(find.text('Abrir detalhes'));
+      await fixture.waitVisible(tester, find.text('Recibo da compra.png'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      expect(find.byTooltip('Ações do anexo'), findsNothing);
+      await fixture.capture(tester, boundary, 'detalhes-lancamento');
+      await tester.tap(find.text('Recibo da compra.png'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      Navigator.of(tester.element(find.byType(InteractiveViewer))).pop();
+      await tester.pumpAndSettle();
+      await tester.drag(find.byKey(const ValueKey('transaction-detail-scroll')),
+          const Offset(0, -430));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar lançamento'));
+      await tester.pumpAndSettle();
+      await fixture.waitVisible(tester, find.text('Parcelado'));
+      await fixture.capture(tester, boundary, 'editar-lancamento');
+      await tester.ensureVisible(find.text('Parcelado'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Parcelado'));
+      await tester.pumpAndSettle();
+      final count = find.widgetWithText(TextField, 'Número de parcelas');
+      await tester.ensureVisible(count);
+      await tester.enterText(count, '3');
+      await tester.pumpAndSettle();
+      await Scrollable.ensureVisible(tester.element(find.text('Parcelado')),
+          alignment: .1);
+      await tester.pumpAndSettle();
+      await fixture.capture(tester, boundary, 'converter-compra');
+      await tester.tap(find.text('Converter em parcelas').first);
+      await tester.pumpAndSettle();
+      await fixture.waitVisible(tester, find.text('Converter em parcelas?'));
+      await tester
+          .tap(find.widgetWithText(FilledButton, 'Converter em parcelas'));
+      await tester.pumpAndSettle();
+      await fixture.waitVisible(tester, find.text('Abrir detalhes'));
+      final saved = await db.select(db.transactions).get();
+      expect(saved.length, 3);
+      expect(saved.where((r) => r.paid).single.transactionPk,
+          original.transactionPk);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      var done = false;
+      db.close().then((_) => done = true);
+      for (int i = 0; i < 15 && !done; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 12)));
+      }
+      expect(done, isTrue);
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   test('does not guess a series with duplicated monthly positions', () async {
     final db = FinanceDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -513,8 +692,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(upcoming.first);
       await tester.pumpAndSettle();
-      final toggle = find.text('Parcelar mensalmente');
-      await tester.ensureVisible(toggle);
+      final toggle = find.text('Parcelado');
+      await Scrollable.ensureVisible(tester.element(toggle), alignment: .45);
+      await tester.pumpAndSettle();
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       final count = find.widgetWithText(TextField, 'Número de parcelas');
@@ -536,7 +716,8 @@ void main() {
       await tester.tap(edit);
       final all = find.text('Editar toda a série');
       await fixture.waitVisible(tester, all);
-      await tester.ensureVisible(all);
+      await Scrollable.ensureVisible(tester.element(all), alignment: .4);
+      await tester.pumpAndSettle();
       await tester.tap(all);
       await fixture.waitVisible(
         tester,
@@ -554,8 +735,14 @@ void main() {
       ]);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 2));
-      await tester.runAsync(db.close);
+      var done = false;
+      db.close().then((_) => done = true);
+      for (int i = 0; i < 15 && !done; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 12)));
+      }
+      expect(done, isTrue);
     }
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 }

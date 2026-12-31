@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ui' show FontFeature;
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pages/addTransactionPage.dart' show AddTransactionPage;
 import 'package:budget/lume/motion_preferences.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -432,6 +433,8 @@ class TransactionEntry extends StatelessWidget {
       );
       Widget noteIcon = TransactionEntryNote(
         transaction: transaction,
+        onEdit: openContainer,
+        category: identity?.name,
         iconColor: iconColor,
       );
       bool showNote = transaction.note.toString().trim() != "";
@@ -439,6 +442,8 @@ class TransactionEntry extends StatelessWidget {
         children: [
           TransactionEntryNote(
             transaction: transaction,
+            onEdit: openContainer,
+            category: identity?.name,
             iconColor: iconColor,
             padding: EdgeInsetsDirectional.only(end: 5),
           ),
@@ -926,6 +931,13 @@ class TransactionEntry extends StatelessWidget {
                               selectTransaction(transaction, selected, true);
                             },
                             onTap: () async {
+                              if (areTransactionsBeingSelected != true &&
+                                  openPage is AddTransactionPage) {
+                                await showTransactionDetails(context,transaction,
+                                  onEdit:openContainer,skipEmpty:true,
+                                  category:(subCategory??category)?.name);
+                                return;
+                              }
                               openContainer();
                             },
                             child: AnimatedContainer(

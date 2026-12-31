@@ -53,6 +53,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'dart:math' show pow;
 import 'package:budget/colors.dart';
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:provider/provider.dart';
@@ -85,6 +86,10 @@ dynamic transactionTypeDisplayToEnum = {
   TransactionSpecialType.debt: "Borrowed",
   TransactionSpecialType.credit: "Lent",
 };
+
+class _SplitCancelled implements Exception {
+  const _SplitCancelled();
+}
 
 class AddTransactionPage extends StatefulWidget {
   AddTransactionPage({
@@ -164,16 +169,26 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           ? null
           : _installmentPlans.seriesFor(widget.transaction!);
 
+  bool _firstPaid = false;
   bool get _canCreateInstallments =>
-      widget.transaction == null &&
-      selectedType == TransactionSpecialType.upcoming &&
+      (widget.transaction == null || canSplitExpense(widget.transaction!)) &&
       !selectedIncome &&
+      !selectedBudgetIsShared &&
       !isAddedToLoanObjective &&
       selectedObjectiveLoanPk == null &&
       selectedCategory?.categoryPk != '0';
-
   bool get _creatingInstallments =>
       _canCreateInstallments && _installmentsEnabled;
+
+  void _chooseInstallments() {
+    if (!_canCreateInstallments) return;
+    setSelectedType(
+        transactionTypeDisplayToEnum[TransactionSpecialType.upcoming]);
+    setState(() {
+      _installmentsEnabled = true;
+      _firstPaid = widget.transaction?.paid ?? false;
+    });
+  }
 
   late final _attachmentDraft = TransactionAttachmentDraft(
     AttachmentStore(database),
@@ -236,9 +251,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       }
     });
     final choice = selectedSubCategory ?? selectedCategory;
-    if (previous != selectedSubCategory && choice != null &&
-        !initiallySettingSelectedIncome && !isAddedToLoanObjective &&
-        choice.categoryPk != '0' && selectedType != TransactionSpecialType.credit &&
+    if (previous != selectedSubCategory &&
+        choice != null &&
+        !initiallySettingSelectedIncome &&
+        !isAddedToLoanObjective &&
+        choice.categoryPk != '0' &&
+        selectedType != TransactionSpecialType.credit &&
         selectedType != TransactionSpecialType.debt) {
       setSelectedIncome(choice.income);
     }
@@ -281,6 +299,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
   void setSelectedType(String type) {
     setState(() {
+      _installmentsEnabled = false;
       selectedType = transactionTypeDisplayToEnum[type];
       if (selectedType == TransactionSpecialType.credit) {
         selectedIncome = false;
@@ -380,6 +399,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
   void setSelectedIncome(bool value, {bool initiallySetting = false}) {
     setState(() {
+      if (value) _installmentsEnabled = false;
       selectedIncome = value;
       initiallySettingSelectedIncome = initiallySetting;
 
@@ -431,9 +451,40 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     }
     final total = installmentMinorUnits(
         draft.amount.abs().toStringAsFixed(wallet.decimals), wallet.decimals);
+    final original = widget.transaction;
+    if (count < minInstallmentCount ||
+        count > maxInstallmentCount ||
+        total < count) {
+      throw const FormatException(
+          'Use de 2 a 120 parcelas, com valor suficiente para cada uma.');
+    }
+    if (original != null) {
+      if (!mounted) throw const _SplitCancelled();
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                  scrollable: true,
+                  title: const Text('Converter em parcelas?'),
+                  content: Text(
+                      'O valor deste lançamento será dividido em $count parcelas mensais. '
+                      '${_firstPaid ? 'A primeira ficará paga. As demais ficarão em aberto.' : 'Todas ficarão em aberto.'} '
+                      'O lançamento original será a primeira parcela e manterá os anexos.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancelar')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Converter em parcelas',
+                            textAlign: TextAlign.center)),
+                  ]));
+      if (confirmed != true || !mounted) throw const _SplitCancelled();
+    }
     await database.transaction(() async {
       final key = await _installmentPlans.create(
-        title: draft.name,
+        original: original,
+        firstPaid: _firstPaid,
+        title: draft.name.trim().isEmpty ? category.name : draft.name,
         totalMinor: total,
         count: count,
         first: draft.dateCreated,
@@ -442,7 +493,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         draft: draft,
       );
       if (_attachmentDraft.changed) {
-        await _attachmentDraft.persist(firstInstallmentId(key));
+        await _attachmentDraft
+            .persist(original?.transactionPk ?? firstInstallmentId(key));
       }
       await addAssociatedTitles(draft.name, mainCategory);
     });
@@ -475,7 +527,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         future: _installmentSeries,
         builder: (context, snapshot) {
           final series = snapshot.data;
-          if (series == null) return const SizedBox.shrink();
+          if (series == null) {
+            if (snapshot.connectionState != ConnectionState.done ||
+                snapshot.hasError ||
+                !_canCreateInstallments) return const SizedBox.shrink();
+            return _splitChoice();
+          }
           final count = series.rows.length;
           return Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
@@ -495,45 +552,127 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         },
       );
 
-  Widget _newInstallmentOptions() => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 8),
-        child: Card(
-          margin: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.receipt_long_outlined),
-                title: const Text('Parcelar mensalmente'),
-                subtitle:
-                    const Text('Divida o valor total em vencimentos mensais.'),
-                value: _creatingInstallments,
-                onChanged: (value) =>
-                    setState(() => _installmentsEnabled = value),
-              ),
-              if (_creatingInstallments)
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
-                  child: TextField(
-                    controller: _installmentCount,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(3),
-                    ],
-                    decoration: InputDecoration(
-                      labelText: 'Número de parcelas',
-                      helperText: _attachmentDraft.changed
-                          ? 'De 2 a 120. Os anexos ficam na primeira parcela.'
-                          : 'De 2 a 120. A data acima é o primeiro vencimento.',
-                      helperMaxLines: 3,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
+  Widget _splitChoice() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final wallet = getSelectedWallet(listen: false);
+    return Container(
+        margin: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+        decoration: BoxDecoration(
+            color:
+                colors.primary.withOpacity(_creatingInstallments ? .10 : .045),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: _creatingInstallments
+                    ? colors.primary
+                    : colors.outlineVariant)),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SwitchListTile(
+              secondary: Icon(Icons.calendar_view_month_outlined,
+                  color: colors.primary),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              title: Text('Parcelado',
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+              subtitle: Text(_creatingInstallments
+                  ? 'Vencimentos mensais'
+                  : 'Dividir o valor total em parcelas'),
+              value: _creatingInstallments,
+              onChanged: (enabled) {
+                if (enabled) {
+                  _chooseInstallments();
+                } else {
+                  setSelectedType(transactionTypeDisplayToEnum[
+                      widget.transaction?.type ?? widget.selectedType]);
+                }
+              }),
+          if (_creatingInstallments)
+            Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                          controller: _installmentCount,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(3)
+                          ],
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                              labelText: 'Número de parcelas',
+                              helperText: 'De 2 a 120 parcelas',
+                              helperMaxLines: 2,
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14)))),
+                      const SizedBox(height: 6),
+                      Wrap(
+                          spacing: 6,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final n in [2, 3, 6, 10, 12])
+                              ChoiceChip(
+                                  showCheckmark: false,
+                                  label: Text('${n}x'),
+                                  selected: _installmentCount.text == '$n',
+                                  onSelected: (_) => setState(
+                                      () => _installmentCount.text = '$n')),
+                          ]),
+                      CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text('Primeira parcela já paga'),
+                          value: _firstPaid,
+                          onChanged: (v) =>
+                              setState(() => _firstPaid = v ?? false)),
+                      if (wallet != null && selectedAmount != null)
+                        _splitPreview(wallet),
+                      const SizedBox(height: 4),
+                      Text(
+                          'A data escolhida é o primeiro vencimento. Os anexos ficam na primeira parcela.',
+                          style: theme.textTheme.bodySmall),
+                    ]))
+        ]));
+  }
+
+  Widget _splitPreview(TransactionWallet wallet) {
+    final count = int.tryParse(_installmentCount.text) ?? 0;
+    final value = selectedAmount!.abs();
+    if (count < 2 || count > 120 || !value.isFinite || value > 100000000)
+      return const Text('Confira o valor e a quantidade de parcelas.');
+    final scale = pow(10, wallet.decimals).toInt();
+    final units = installmentMinorUnits(
+        value.toStringAsFixed(wallet.decimals), wallet.decimals);
+    if (units < count)
+      return const Text('O valor é insuficiente para essa quantidade.');
+    final extra = units % count;
+    final base = units ~/ count;
+    final currency = wallet.currency?.toUpperCase();
+    final format = NumberFormat.currency(
+        locale: 'pt_BR',
+        symbol: currency == 'BRL' ? 'R\$' : currency ?? '',
+        decimalDigits: wallet.decimals);
+    String price(int minor) => format.format(minor / scale);
+    final last = installmentDate(selectedDate, count - 1);
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+              [
+                if (extra != 0) '${extra}x de ${price(base + 1)}',
+                '${count - extra}x de ${price(base)}',
+              ].join(' + '),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+              'Em aberto · ${price(units - (_firstPaid ? base + (extra > 0 ? 1 : 0) : 0))}'),
+          Text('Última parcela · ${DateFormat('dd/MM/yyyy').format(last)}'),
+        ]));
+  }
 
   bool lockAddTransaction = false;
   Future<void> _duplicatePending() async {
@@ -780,6 +919,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       return true;
     } catch (e) {
+      if (e is _SplitCancelled) return false;
       if (_creatingInstallments && e is FormatException) {
         openSnackbar(SnackbarMessage(
           title: 'Confira as parcelas',
@@ -891,7 +1031,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         context,
         previousObject: previous,
         currentObject: createTransaction(),
-        forceShow: _attachmentDraft.changed,
+        forceShow: _attachmentDraft.changed || _creatingInstallments,
       );
     } else if (_attachmentDraft.changed ||
         _creatingInstallments ||
@@ -1270,7 +1410,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     final scheme = Theme.of(context).colorScheme;
     final wide = enableDoubleColumn(context) &&
         MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-    final radius = (appearanceValue(appStateSettings,'lumeRadius') as num?)?.toDouble() ?? 22;
+    final radius =
+        (appearanceValue(appStateSettings, 'lumeRadius') as num?)?.toDouble() ??
+            22;
 
     Widget transactionTextInput = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1287,9 +1429,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           setSelectedCategory: setSelectedCategory,
           setSelectedSubCategory: setSelectedSubCategory,
         ),
+      ],
+    );
+
+    final transactionDescription = Column(
+      children: [
         Container(height: 14),
         Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 22),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
           child: TransactionNotesTextInput(
             noteInputController: _noteInputController,
             setNotesInputFocused: (isFocused) {
@@ -1301,110 +1448,122 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             attachmentDraft: _attachmentDraft,
           ),
         ),
+        const SizedBox(height: 12),
       ],
     );
 
     Widget transactionDetailsParameters = Column(
       children: [
-        Container(height: 10),
+        if (_installmentSeries != null)
+          _existingInstallmentSeries()
+        else if (_canCreateInstallments)
+          _splitChoice(),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                    _creatingInstallments
+                        ? 'Primeiro vencimento'
+                        : selectedType == TransactionSpecialType.upcoming
+                            ? 'Vencimento'
+                            : 'Data e hora',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(color: scheme.primary)))),
         Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-          child: AnimatedSwitcher(
-            duration: Duration(milliseconds: 300),
-            child: DateButton(
-              internalPadding: EdgeInsetsDirectional.only(
-                  start: 12, bottom: 6, top: 6, end: 8),
-              key: ValueKey(selectedDate.toString()),
-              initialSelectedDate: selectedDate,
-              initialSelectedTime: TimeOfDay(
-                  hour: selectedDate.hour, minute: selectedDate.minute),
-              setSelectedDate: (date) {
-                selectedDate = date;
-              },
-              setSelectedTime: (time) {
-                selectedDate =
-                    selectedDate.copyWith(hour: time.hour, minute: time.minute);
-              },
+          child: DateButton(
+            internalPadding: const EdgeInsetsDirectional.only(
+                start: 12, bottom: 6, top: 6, end: 8),
+            initialSelectedDate: selectedDate,
+            initialSelectedTime: TimeOfDay.fromDateTime(selectedDate),
+            setSelectedDate: (date) => setState(() => selectedDate = date),
+            setSelectedTime: (time) => setState(() => selectedDate =
+                selectedDate.copyWith(hour: time.hour, minute: time.minute)),
+          ),
+        ),
+        if (!_creatingInstallments)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  Expanded(
+                      child: Text(
+                    Localizations.localeOf(context).languageCode == 'pt'
+                        ? 'Tipo de lançamento'
+                        : 'select-transaction-type'.tr(),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  )),
+                  IconButton(
+                    tooltip: 'select-transaction-type'.tr(),
+                    onPressed: openSelectSpecialTransactionTypeInfo,
+                    icon: Icon(Icons.help_outline_rounded,
+                        color: scheme.primary, size: 20),
+                  ),
+                ]),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (final type
+                        in getTransactionSpecialTypesToShowGivenInitialTypeWhenAddingTransaction(
+                            widget.selectedType, isAddedToLoanObjective))
+                      ChoiceChip(
+                        label: Text(
+                            transactionTypeDisplayToEnum[type]
+                                .toString()
+                                .toLowerCase()
+                                .tr(),
+                            softWrap: true,
+                            textAlign: TextAlign.center),
+                        avatar: Icon(
+                            switch (type) {
+                              TransactionSpecialType.upcoming =>
+                                Icons.event_outlined,
+                              TransactionSpecialType.subscription =>
+                                Icons.subscriptions_outlined,
+                              TransactionSpecialType.repetitive =>
+                                Icons.repeat_rounded,
+                              TransactionSpecialType.credit =>
+                                Icons.north_east_rounded,
+                              TransactionSpecialType.debt =>
+                                Icons.south_west_rounded,
+                              _ => Icons.receipt_long_outlined,
+                            },
+                            size: 16,
+                            color: type == selectedType
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant),
+                        selected: selectedType == type,
+                        selectedColor: scheme.primary.withOpacity(.14),
+                        backgroundColor: scheme.surface,
+                        side: BorderSide(
+                            color: selectedType == type
+                                ? scheme.primary
+                                : scheme.outlineVariant),
+                        showCheckmark: false,
+                        labelStyle: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(
+                                color: selectedType == type
+                                    ? scheme.primary
+                                    : scheme.onSurface),
+                        onSelected: (_) =>
+                            setSelectedType(transactionTypeDisplayToEnum[type]),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(children: [
-                Expanded(
-                    child: Text(
-                  Localizations.localeOf(context).languageCode == 'pt'
-                      ? 'Tipo de lançamento'
-                      : 'select-transaction-type'.tr(),
-                  style: Theme.of(context).textTheme.titleSmall,
-                )),
-                IconButton(
-                  tooltip: 'select-transaction-type'.tr(),
-                  onPressed: openSelectSpecialTransactionTypeInfo,
-                  icon: Icon(Icons.help_outline_rounded,
-                      color: scheme.primary, size: 20),
-                ),
-              ]),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 7,
-                runSpacing: 7,
-                children: [
-                  for (final type
-                      in getTransactionSpecialTypesToShowGivenInitialTypeWhenAddingTransaction(
-                          widget.selectedType, isAddedToLoanObjective))
-                    ChoiceChip(
-                      label: Text(
-                          transactionTypeDisplayToEnum[type]
-                              .toString()
-                              .toLowerCase()
-                              .tr(),
-                          softWrap: true, textAlign: TextAlign.center),
-                      avatar: Icon(
-                          switch (type) {
-                            TransactionSpecialType.upcoming =>
-                              Icons.event_outlined,
-                            TransactionSpecialType.subscription =>
-                              Icons.subscriptions_outlined,
-                            TransactionSpecialType.repetitive =>
-                              Icons.repeat_rounded,
-                            TransactionSpecialType.credit =>
-                              Icons.north_east_rounded,
-                            TransactionSpecialType.debt =>
-                              Icons.south_west_rounded,
-                            _ => Icons.receipt_long_outlined,
-                          },
-                          size: 16,
-                          color: type == selectedType
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant),
-                      selected: selectedType == type,
-                      selectedColor: scheme.primary.withOpacity(.14),
-                      backgroundColor: scheme.surface,
-                      side: BorderSide(
-                          color: selectedType == type
-                              ? scheme.primary
-                              : scheme.outlineVariant),
-                      showCheckmark: false,
-                      labelStyle: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(
-                              color: selectedType == type
-                                  ? scheme.primary
-                                  : scheme.onSurface),
-                      onSelected: (_) =>
-                          setSelectedType(transactionTypeDisplayToEnum[type]),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (widget.transaction?.type == TransactionSpecialType.upcoming &&
+        if (!_creatingInstallments &&
+            widget.transaction?.type == TransactionSpecialType.upcoming &&
             selectedType == TransactionSpecialType.upcoming &&
             widget.transaction!.paid &&
             widget.transaction!.categoryFk != '0')
@@ -1412,13 +1571,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.copy_all_rounded),
-              label: Text(Localizations.localeOf(context).languageCode == 'pt'
-                  ? 'Duplicar como pendente'
-                  : 'Duplicate as unpaid', textAlign: TextAlign.center),
+              label: Text(
+                  Localizations.localeOf(context).languageCode == 'pt'
+                      ? 'Duplicar como pendente'
+                      : 'Duplicate as unpaid',
+                  textAlign: TextAlign.center),
               onPressed: _duplicatePending,
             ),
           ),
-        if (_canCreateInstallments) _newInstallmentOptions(),
         AnimatedExpanded(
           expand: selectedType == TransactionSpecialType.repetitive ||
               selectedType == TransactionSpecialType.subscription,
@@ -1605,87 +1765,92 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             ),
           ),
         ),
-        // Wallet picker is in Select Amount... consider removing?
-        Provider.of<AllWallets>(context).list.length <= 1
-            ? SizedBox.shrink()
-            : HorizontalBreakAbove(
-                enabled: enableDoubleColumn(context),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 5),
-                  child: SelectChips(
-                    wrapped: enableDoubleColumn(context),
-                    extraWidgetBeforeSticky: true,
-                    allowMultipleSelected: false,
-                    onLongPress: (TransactionWallet wallet) {
-                      pushRoute(
-                        context,
-                        AddWalletPage(
-                          wallet: wallet,
-                          routesToPopAfterDelete:
-                              RoutesToPopAfterDelete.PreventDelete,
-                        ),
-                      );
-                    },
-                    items: Provider.of<AllWallets>(context).list,
-                    getSelected: (TransactionWallet wallet) {
-                      return getSelectedWallet(listen: false)?.walletPk ==
-                          wallet.walletPk;
-                    },
-                    onSelected: (TransactionWallet wallet) {
-                      setSelectedWalletPk(wallet.walletPk);
-                    },
-                    extraWidgetBefore:
-                        Provider.of<AllWallets>(context, listen: false)
-                                        .indexedByPk
-                                        .length >
-                                    3 &&
-                                enableDoubleColumn(context) == false
-                            ? SelectChipsAddButtonExtraWidget(
-                                openPage: null,
-                                onTap: () async {
-                                  dynamic result = await selectWalletPopup(
-                                    context,
-                                    selectedWallet: Provider.of<AllWallets>(
-                                            context,
-                                            listen: false)
-                                        .indexedByPk[selectedWalletPk],
-                                    allowEditWallet: true,
-                                    allowDeleteWallet: false,
-                                  );
-                                  if (result is TransactionWallet) {
-                                    setSelectedWalletPk(result.walletPk);
-                                  }
-                                },
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.expand_more_outlined
-                                    : Icons.expand_more_rounded,
-                              )
-                            : null,
-                    getCustomBorderColor: (TransactionWallet item) {
-                      return dynamicPastel(
-                        context,
-                        lightenPastel(
-                          HexColor(
-                            item.colour,
-                            defaultColor: Theme.of(context).colorScheme.primary,
-                          ),
-                          amount: 0.3,
-                        ),
-                        amount: 0.4,
-                      );
-                    },
-                    getLabel: (TransactionWallet wallet) {
-                      return getWalletStringName(
-                          Provider.of<AllWallets>(context), wallet);
-                    },
-                    extraWidgetAfter: SelectChipsAddButtonExtraWidget(
-                      openPage: AddWalletPage(
-                        routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+      ],
+    );
+    final transactionWallet = Column(children: [
+      Provider.of<AllWallets>(context).list.length <= 1
+          ? SizedBox.shrink()
+          : HorizontalBreakAbove(
+              enabled: enableDoubleColumn(context),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: 5),
+                child: SelectChips(
+                  wrapped: enableDoubleColumn(context),
+                  extraWidgetBeforeSticky: true,
+                  allowMultipleSelected: false,
+                  onLongPress: (TransactionWallet wallet) {
+                    pushRoute(
+                      context,
+                      AddWalletPage(
+                        wallet: wallet,
+                        routesToPopAfterDelete:
+                            RoutesToPopAfterDelete.PreventDelete,
                       ),
+                    );
+                  },
+                  items: Provider.of<AllWallets>(context).list,
+                  getSelected: (TransactionWallet wallet) {
+                    return getSelectedWallet(listen: false)?.walletPk ==
+                        wallet.walletPk;
+                  },
+                  onSelected: (TransactionWallet wallet) {
+                    setSelectedWalletPk(wallet.walletPk);
+                  },
+                  extraWidgetBefore:
+                      Provider.of<AllWallets>(context, listen: false)
+                                      .indexedByPk
+                                      .length >
+                                  3 &&
+                              enableDoubleColumn(context) == false
+                          ? SelectChipsAddButtonExtraWidget(
+                              openPage: null,
+                              onTap: () async {
+                                dynamic result = await selectWalletPopup(
+                                  context,
+                                  selectedWallet: Provider.of<AllWallets>(
+                                          context,
+                                          listen: false)
+                                      .indexedByPk[selectedWalletPk],
+                                  allowEditWallet: true,
+                                  allowDeleteWallet: false,
+                                );
+                                if (result is TransactionWallet) {
+                                  setSelectedWalletPk(result.walletPk);
+                                }
+                              },
+                              iconData: appStateSettings["outlinedIcons"]
+                                  ? Icons.expand_more_outlined
+                                  : Icons.expand_more_rounded,
+                            )
+                          : null,
+                  getCustomBorderColor: (TransactionWallet item) {
+                    return dynamicPastel(
+                      context,
+                      lightenPastel(
+                        HexColor(
+                          item.colour,
+                          defaultColor: Theme.of(context).colorScheme.primary,
+                        ),
+                        amount: 0.3,
+                      ),
+                      amount: 0.4,
+                    );
+                  },
+                  getLabel: (TransactionWallet wallet) {
+                    return getWalletStringName(
+                        Provider.of<AllWallets>(context), wallet);
+                  },
+                  extraWidgetAfter: SelectChipsAddButtonExtraWidget(
+                    openPage: AddWalletPage(
+                      routesToPopAfterDelete: RoutesToPopAfterDelete.None,
                     ),
                   ),
                 ),
               ),
+            ),
+    ]);
+    final otherOptions = Column(
+      children: [
         SelectAddedBudget(
           selectedBudgetPk: selectedBudgetPk,
           setSelectedBudget: setSelectedBudgetPk,
@@ -1789,7 +1954,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                         showMoreOptions = true;
                       });
                     },
-                    label: Text("more-options".tr(), textAlign: TextAlign.center),
+                    label:
+                        Text("more-options".tr(), textAlign: TextAlign.center),
                   ),
                 )
               : Column(
@@ -1873,7 +2039,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   ],
                 ),
         ),
-
         if (appStateSettings["showTransactionPk"] == true ||
             appStateSettings["showMethodAdded"] == true)
           Padding(
@@ -1905,7 +2070,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               ],
             ),
           ),
-
         widget.transaction == null ||
                 widget.transaction!.sharedDateUpdated == null
             ? SizedBox.shrink()
@@ -1975,7 +2139,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       width: double.infinity,
       padding: const EdgeInsetsDirectional.all(14),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.alphaBlend(
+                  amountColor.withOpacity(.11), scheme.surfaceContainerLow),
+              scheme.surfaceContainerLow
+            ]),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: scheme.outlineVariant),
       ),
@@ -2256,6 +2427,19 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               selectedSubCategoryPk: selectedSubCategory?.categoryPk,
               padding: const EdgeInsetsDirectional.only(top: 4),
             ),
+          const Divider(height: 20),
+          Row(children: [
+            Icon(Icons.account_balance_wallet_outlined,
+                size: 19, color: scheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(selectedWallet?.name ?? 'Conta',
+                    style: Theme.of(context).textTheme.labelLarge)),
+            if (selectedWallet?.currency != null)
+              Text(selectedWallet!.currency!.toUpperCase(),
+                  style: Theme.of(context).textTheme.labelMedium),
+          ]),
+          transactionWallet,
         ],
       ),
     );
@@ -2353,10 +2537,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                   )
                                 : Button(
                                     hasBottomExtraSafeArea: true,
-                                    label: widget.transaction != null
-                                        ? "save-changes".tr()
-                                        : _creatingInstallments
-                                            ? 'Criar parcelas'
+                                    label: _creatingInstallments
+                                        ? (editing
+                                            ? 'Converter em parcelas'
+                                            : 'Criar parcelas')
+                                        : editing
+                                            ? "save-changes".tr()
                                             : textAddTransaction ?? '',
                                     onTap: () async {
                                       bool result = await addTransaction();
@@ -2367,6 +2553,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                       AnimatedSizeSwitcher(
                         clipBehavior: Clip.none,
                         child: widget.transaction != null &&
+                                !_creatingInstallments &&
                                 selectedType != null
                             ? Container(
                                 key: ValueKey(1),
@@ -2424,47 +2611,75 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 98),
                 child: Builder(
                   builder: (context) {
-                    final details = DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(radius),
-                        border: Border.all(color: scheme.outlineVariant),
-                      ),
-                      child: Column(
+                    Widget section(IconData icon, String label, Widget child) =>
+                        DecoratedBox(
+                            decoration: BoxDecoration(
+                                color: scheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(radius),
+                                border: Border.all(
+                                    color:
+                                        scheme.outlineVariant.withOpacity(.7))),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 15, 16, 2),
+                                      child: Row(children: [
+                                        Icon(icon,
+                                            color: scheme.primary, size: 20),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                            child: Semantics(
+                                                header: true,
+                                                child: Text(label,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .titleMedium
+                                                        ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold)))),
+                                      ])),
+                                  child,
+                                ]));
+                    final details = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                                12, 12, 12, 0),
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                portuguese
-                                    ? 'Detalhes'
-                                    : 'transaction-details'.tr(),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                          ),
-                          if (_installmentSeries != null)
-                            _existingInstallmentSeries(),
-                          transactionTextInput,
-                          transactionDetailsParameters,
-                        ],
-                      ),
-                    );
+                          section(
+                              Icons.calendar_today_outlined,
+                              portuguese ? 'Pagamento' : 'Payment',
+                              transactionDetailsParameters),
+                          const SizedBox(height: 14),
+                          section(
+                              Icons.notes_rounded,
+                              portuguese
+                                  ? 'Descrição e anexos'
+                                  : 'Notes and attachments',
+                              transactionDescription),
+                          const SizedBox(height: 14),
+                          section(
+                              Icons.tune_rounded,
+                              portuguese ? 'Organização e opções' : 'Options',
+                              otherOptions),
+                        ]);
+                    final essentials = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          transactionAmountAndCategoryHeader,
+                          const SizedBox(height: 14),
+                          section(
+                              Icons.short_text_rounded,
+                              portuguese ? 'Título' : 'Title',
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: transactionTextInput)),
+                        ]);
                     if (wide) {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                              flex: 4,
-                              child: transactionAmountAndCategoryHeader),
+                          Expanded(flex: 4, child: essentials),
                           const SizedBox(width: 22),
                           Expanded(flex: 6, child: details),
                         ],
@@ -2473,7 +2688,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        transactionAmountAndCategoryHeader,
+                        essentials,
                         const SizedBox(height: 14),
                         details,
                       ],
@@ -4653,7 +4868,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                   : Icons.sticky_note_2_rounded,
               controller: widget.noteInputController,
               keyboardType: TextInputType.multiline,
-              maxLines: null,
+              maxLines: 6,
               minLines: 3,
               onChanged: (text) async {
                 widget.setSelectedNoteController(text, setInput: false);

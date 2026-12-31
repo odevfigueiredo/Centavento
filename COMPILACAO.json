@@ -3,9 +3,9 @@
     "CENTAVENTO_BILLING": "true",
     "CENTAVENTO_PLAY": "true",
     "PLAY_PRIVACY_URL": "https://odevfigueiredo.github.io/Centavento/privacidade.html",
-    "PLAY_SOURCE_URL": "https://raw.githubusercontent.com/odevfigueiredo/Centavento/main/play/fontes/Centavento-Play-1.0-29-Billing-fonte.zip",
+    "PLAY_SOURCE_URL": "https://raw.githubusercontent.com/odevfigueiredo/Centavento/main/play/fontes/Centavento-Play-1.0-30-Billing-fonte.zip",
     "PLAY_VERIFIER_URL": "https://centavento-producao.centavento.workers.dev/verify"
   },
   "version": "1.0",
-  "versionCode": 29
+  "versionCode": 30
 }

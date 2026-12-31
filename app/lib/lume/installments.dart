@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart' show pushRoute;
 import 'package:budget/lume/play_access.dart';
@@ -16,7 +17,7 @@ const _prefix = 'centavento-parcela-';
 const minInstallmentCount = 2;
 const maxInstallmentCount = 120;
 
-String firstInstallmentId(String key) => '$key-001';
+String firstInstallmentId(String key) => _originalId(key) ?? '$key-001';
 
 DateTime installmentDate(DateTime first, int index) {
   final month = DateTime(first.year, first.month + index);
@@ -56,10 +57,27 @@ class InstallmentPlans {
 
   Stream<List<Transaction>> watch() {
     return (db.select(db.transactions)
-          ..where((txn) => txn.transactionPk.like(_prefix + '%') |
+          ..where((txn) =>
+              txn.transactionPk.like(_prefix + '%') |
               (txn.name.like('%/% %') & txn.income.equals(false)))
           ..orderBy([(txn) => drift.OrderingTerm.asc(txn.dateCreated)]))
-        .watch();
+        .watch()
+        .asyncMap((rows) async {
+      final ids = rows.map((row) => row.transactionPk).toSet();
+      final missing = <String>{};
+      for (final id in ids) {
+        if (_ordinal(id) == null) continue;
+        final first = _originalId(_series(id));
+        if (first != null && !ids.contains(first)) missing.add(first);
+      }
+      if (missing.isEmpty) return rows;
+      return [
+        ...rows,
+        ...await (db.select(db.transactions)
+              ..where((r) => r.transactionPk.isIn(missing)))
+            .get()
+      ];
+    });
   }
 
   Future<String> create({
@@ -71,6 +89,8 @@ class InstallmentPlans {
     required TransactionCategory category,
     Transaction? draft,
     String? seriesUuid,
+    Transaction? original,
+    bool firstPaid = false,
   }) async {
     if (seriesUuid != null && !_seriesKey.hasMatch(_prefix + seriesUuid)) {
       throw const FormatException('Identificador de série inválido.');
@@ -85,9 +105,52 @@ class InstallmentPlans {
       throw const FormatException(
           'Informe título, categoria de despesa, valor e 2 a 120 parcelas.');
     }
-    final key = _prefix + (seriesUuid ?? const Uuid().v4());
+    final key = original == null
+        ? _prefix + (seriesUuid ?? const Uuid().v4())
+        : _convertedKey(original.transactionPk);
     await db.transaction(() async {
-      for (var i = 0; i < count; i++) {
+      if (original != null) {
+        final current = await (db.select(db.transactions)
+              ..where((r) => r.transactionPk.equals(original.transactionPk)))
+            .getSingleOrNull();
+        if (current != original ||
+            !canSplitExpense(original) ||
+            seriesUuid != null ||
+            draft == null ||
+            draft.transactionPk != original.transactionPk ||
+            await seriesFor(original) != null) {
+          throw const FormatException(
+              'Este lançamento mudou ou já pertence a uma série. Reabra para conferir.');
+        }
+        // Keep the original key and attachment ownership. Only the
+        // remaining installments need new records.
+        await (db.update(db.transactions)
+              ..where((r) => r.transactionPk.equals(original.transactionPk)))
+            .write(TransactionsCompanion(
+          name: drift.Value(_partName(title, 1, count)),
+          amount: drift.Value(
+              -_splitMinor(totalMinor, count, 0) / _factor(wallet.decimals)),
+          income: const drift.Value(false),
+          paid: drift.Value(firstPaid),
+          type: const drift.Value(TransactionSpecialType.upcoming),
+          dateCreated: drift.Value(first),
+          originalDateDue: drift.Value(first),
+          dateTimeModified: drift.Value(DateTime.now()),
+          categoryFk:
+              drift.Value(category.mainCategoryPk ?? category.categoryPk),
+          subCategoryFk: drift.Value(
+              category.mainCategoryPk == null ? null : category.categoryPk),
+          walletFk: drift.Value(wallet.walletPk),
+          note: drift.Value(draft.note),
+          objectiveFk: drift.Value(draft.objectiveFk),
+          sharedReferenceBudgetPk: drift.Value(draft.sharedReferenceBudgetPk),
+          budgetFksExclude: drift.Value(draft.budgetFksExclude),
+          endDate: const drift.Value(null),
+          reoccurrence: const drift.Value(null),
+          periodLength: const drift.Value(null),
+        ));
+      }
+      for (var i = original == null ? 0 : 1; i < count; i++) {
         await _insertPart(
           id: '$key-${(i + 1).toString().padLeft(3, '0')}',
           name: _partName(title, i + 1, count),
@@ -98,6 +161,7 @@ class InstallmentPlans {
           subcategoryPk:
               category.mainCategoryPk == null ? null : category.categoryPk,
           draft: draft,
+          paid: i == 0 && firstPaid,
         );
       }
     });
@@ -107,18 +171,33 @@ class InstallmentPlans {
   Future<int> renamePending(String key, String title) =>
       updatePending(key, title: title);
 
-  Future<List<Transaction>> _nativeRows(String key) async => _ordered(
-        await (db.select(db.transactions)
-              ..where((txn) => txn.transactionPk.like('$key-%')))
-            .get(),
-      );
+  Future<List<Transaction>> _nativeRows(String key) async {
+    final first = _originalId(key);
+    final members = await (db.select(db.transactions)
+          ..where((txn) => txn.transactionPk.like('$key-%')))
+        .get();
+    final sorted =
+        _ordered(members.where((row) => _series(row.transactionPk) == key));
+    if (first != null && sorted.isNotEmpty) {
+      final row = await (db.select(db.transactions)
+            ..where((r) => r.transactionPk.equals(first)))
+          .getSingleOrNull();
+      if (row != null && canSplitExpense(row)) sorted.insert(0, row);
+    }
+    return sorted;
+  }
 
   Future<InstallmentSeries?> seriesFor(Transaction entry) async {
-    if (_ordinal(entry.transactionPk) != null) {
-      final rows = await _nativeRows(_series(entry.transactionPk));
-      if (rows.isEmpty) return null;
-      return InstallmentSeries._(
-          entry.transactionPk, rows, _seriesCount(rows), false);
+    final native = _ordinal(entry.transactionPk) != null;
+    if (native || canSplitExpense(entry)) {
+      final rows = await _nativeRows(native
+          ? _series(entry.transactionPk)
+          : _convertedKey(entry.transactionPk));
+      if (rows.any((row) => row.transactionPk == entry.transactionPk)) {
+        return InstallmentSeries._(
+            entry.transactionPk, rows, _seriesCount(rows), false);
+      }
+      if (native) return null;
     }
 
     final label = _legacyLabel(entry);
@@ -184,7 +263,7 @@ class InstallmentPlans {
     Set<String>? expectedPendingIds,
   }) =>
       db.transaction(() async {
-        if (!_seriesKey.hasMatch(key)) {
+        if (!_seriesKey.hasMatch(key) && _originalId(key) == null) {
           throw const FormatException('Série inválida.');
         }
         final entries = await _nativeRows(key);
@@ -292,12 +371,12 @@ class InstallmentPlans {
       }
     }
 
-    final firstOrdinal = _partOrdinal(targets.first)!;
+    final firstOrdinal = _partOrdinal(targets.first);
     final modified = DateTime.now();
     var changed = 0;
     for (var i = 0; i < targets.length; i++) {
       final item = targets[i];
-      final ordinal = _partOrdinal(item)!;
+      final ordinal = _partOrdinal(item);
       final scheduled = firstDue == null
           ? null
           : installmentDate(firstDue, ordinal - firstOrdinal);
@@ -364,6 +443,7 @@ class InstallmentPlans {
     required String categoryPk,
     String? subcategoryPk,
     Transaction? draft,
+    bool paid = false,
   }) async {
     await db.into(db.transactions).insert(TransactionsCompanion.insert(
           transactionPk: drift.Value(id),
@@ -378,7 +458,7 @@ class InstallmentPlans {
           dateTimeModified: drift.Value(DateTime.now()),
           type: const drift.Value(TransactionSpecialType.upcoming),
           income: const drift.Value(false),
-          paid: const drift.Value(false),
+          paid: drift.Value(paid),
           objectiveFk: drift.Value(draft?.objectiveFk),
           sharedReferenceBudgetPk: drift.Value(draft?.sharedReferenceBudgetPk),
           transactionOwnerEmail: drift.Value(draft?.transactionOwnerEmail),
@@ -400,6 +480,36 @@ class InstallmentSeries {
 final _seriesKey =
     RegExp(r'^centavento-parcela-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$');
 final _installmentLabel = RegExp(r'^(\d{1,3})/(\d{1,3})\s+');
+
+bool canSplitExpense(Transaction row) =>
+    !row.income &&
+    !row.skipPaid &&
+    row.categoryFk != '0' &&
+    row.sharedKey == null &&
+    row.pairedTransactionFk == null &&
+    row.objectiveLoanFk == null &&
+    (row.type == null || row.type == TransactionSpecialType.upcoming) &&
+    !row.transactionPk.startsWith(_prefix);
+
+// Hex avoids SQL LIKE wildcards and remains reversible for imported IDs.
+const _basePrefix = '${_prefix}base-';
+String _convertedKey(String id) =>
+    _basePrefix +
+    utf8.encode(id).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+String? _originalId(String key) {
+  if (!key.startsWith(_basePrefix)) return null;
+  final hex = key.substring(_basePrefix.length);
+  if (hex.isEmpty || hex.length.isOdd || !RegExp(r'^[0-9a-f]+$').hasMatch(hex))
+    return null;
+  try {
+    return utf8.decode([
+      for (var i = 0; i < hex.length; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16)
+    ]);
+  } on FormatException {
+    return null;
+  }
+}
 
 typedef _PartLabel = ({int index, int count, String title});
 
@@ -436,8 +546,8 @@ _PartLabel? _legacyLabel(Transaction row) {
   return title.isEmpty ? null : (index: index, count: count, title: title);
 }
 
-int? _partOrdinal(Transaction row) =>
-    _ordinal(row.transactionPk) ?? _legacyLabel(row)?.index;
+int _partOrdinal(Transaction row) =>
+    _ordinal(row.transactionPk) ?? _legacyLabel(row)?.index ?? 1;
 
 int _splitMinor(int total, int count, int index) =>
     total ~/ count + (index < total % count ? 1 : 0);
@@ -449,7 +559,9 @@ String _series(String id) => id.substring(0, id.lastIndexOf('-'));
 
 int? _ordinal(String id) {
   final split = id.lastIndexOf('-');
-  if (split < 0 || !_seriesKey.hasMatch(id.substring(0, split))) return null;
+  if (split < 0) return null;
+  final key = id.substring(0, split);
+  if (!_seriesKey.hasMatch(key) && _originalId(key) == null) return null;
   final digits = id.substring(split + 1);
   if (!RegExp(r'^\d{3}$').hasMatch(digits)) return null;
   final ordinal = int.parse(digits);
@@ -520,11 +632,13 @@ class _InstallmentsPageState extends State<InstallmentsPage> {
         body: SafeArea(
           child: StreamBuilder<AllWallets>(
             stream: _wallets,
-            builder: (context, wallets) => StreamBuilder<List<InstallmentSeries>>(
+            builder: (context, wallets) =>
+                StreamBuilder<List<InstallmentSeries>>(
               stream: _stream,
               builder: (context, snapshot) {
                 if (snapshot.hasError || wallets.hasError) {
-                  return const Center(child: Text('Não foi possível abrir os parcelamentos.'));
+                  return const Center(
+                      child: Text('Não foi possível abrir os parcelamentos.'));
                 }
                 if (!snapshot.hasData || !wallets.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -534,7 +648,8 @@ class _InstallmentsPageState extends State<InstallmentsPage> {
                   wallets: wallets.data!.indexedByPk,
                   paid: _paid,
                   onChange: (paid) => setState(() => _paid = paid),
-                  onEdit: (series, all) => _editPlan(series: series, includePaid: all),
+                  onEdit: (series, all) =>
+                      _editPlan(series: series, includePaid: all),
                 );
               },
             ),
@@ -737,8 +852,8 @@ class _InstallmentDialogState extends State<_InstallmentDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    actionsAlignment: MainAxisAlignment.center,
-    actionsOverflowAlignment: OverflowBarAlignment.center,
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: Text(_editing
             ? widget.includePaid
                 ? 'Editar toda a série'
@@ -859,7 +974,8 @@ class _InstallmentDialogState extends State<_InstallmentDialog> {
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _simulate,
                   icon: const Icon(Icons.insights_rounded),
-                  label: const Text('Simular antes de salvar', textAlign: TextAlign.center),
+                  label: const Text('Simular antes de salvar',
+                      textAlign: TextAlign.center),
                 ),
               if (_editing) ...[
                 const SizedBox(height: 8),
@@ -902,7 +1018,8 @@ class _InstallmentDialogState extends State<_InstallmentDialog> {
               child: const Text('Cancelar', textAlign: TextAlign.center)),
           FilledButton(
               onPressed: _busy ? null : _save,
-              child: Text(_editing ? 'Salvar parcelas' : 'Criar parcelas', textAlign: TextAlign.center)),
+              child: Text(_editing ? 'Salvar parcelas' : 'Criar parcelas',
+                  textAlign: TextAlign.center)),
         ],
       );
 }
@@ -955,13 +1072,18 @@ class _UpcomingForecastCardState extends State<UpcomingForecastCard> {
           children: [
             Text('Próximos pagamentos', style: theme.textTheme.titleLarge),
             const SizedBox(height: 10),
-            Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 5, children: [
-              for (final period in _Period.values)
-                ChoiceChip(
-                    label: Text(labels[period]!, textAlign: TextAlign.center),
-                    selected: period == _period,
-                    onSelected: (_) => setState(() => _period = period)),
-            ]),
+            Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 5,
+                children: [
+                  for (final period in _Period.values)
+                    ChoiceChip(
+                        label:
+                            Text(labels[period]!, textAlign: TextAlign.center),
+                        selected: period == _period,
+                        onSelected: (_) => setState(() => _period = period)),
+                ]),
             StreamBuilder<List<Transaction>>(
               stream: _stream,
               builder: (context, snapshot) {
@@ -1006,7 +1128,8 @@ class _UpcomingForecastCardState extends State<UpcomingForecastCard> {
             TextButton.icon(
               onPressed: () => pushRoute(context, const InstallmentsPage()),
               icon: const Icon(Icons.receipt_long_outlined),
-              label: const Text('Gerenciar parcelas', textAlign: TextAlign.center),
+              label:
+                  const Text('Gerenciar parcelas', textAlign: TextAlign.center),
             ),
           ],
         ),

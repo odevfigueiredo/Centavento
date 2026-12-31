@@ -1,6 +1,6 @@
 # Centavento em telas grandes
 
-[Voltar à página do projeto](../README.md) · Android 1.0 (29) · Figueiredo Motion
+[Voltar à página do projeto](../README.md) · Android 1.0 (30) · Figueiredo Motion
 
 As imagens usam registros fictícios. O mesmo mês aparece em dois tamanhos de tela, com os temas claro e escuro do aplicativo.
 
@@ -12,7 +12,7 @@ O gráfico acompanha o saldo ao longo dos dias. No exemplo, entraram R$ 5.880,00
 
 ## De onde veio esse valor?
 
-O extrato agrupa os lançamentos por dia. Cada linha mostra o nome, a categoria e o valor. A busca e os filtros ajudam a encontrar uma despesa específica.
+O extrato agrupa os lançamentos por dia. Cada linha mostra o nome, a categoria e o valor. Toque em um lançamento com descrição ou anexo para abrir os detalhes. Use **Editar lançamento** e ative **Parcelado** para dividir uma despesa comum em parcelas mensais. O primeiro vencimento mantém os anexos da compra.
 
 ![Extrato no tema escuro com o resumo do mês e os lançamentos por data](extrato.webp)
 
@@ -50,6 +50,6 @@ Para a capa, renderizamos o painel em 1360 × 850 e a tela de aparência em 390 
 
 ## Plano de evolução
 
-Na versão 1.0 (29), os testes automatizados cobrem a recuperação do Plus, a expiração do acesso e os atalhos dos widgets. Ainda é importante conferir os gestos em diferentes telas iniciais do Android. A compatibilidade das bibliotecas de cobrança com a GPLv3 continua sem confirmação.
+Na versão 1.0 (30), os testes automatizados cobrem a recuperação do Plus, a expiração do acesso e os atalhos dos widgets. Ainda é importante conferir os gestos em diferentes telas iniciais do Android. A compatibilidade das bibliotecas de cobrança com a GPLv3 continua sem confirmação.
 
 [Privacidade](https://odevfigueiredo.github.io/Centavento/privacidade.html) · [Exclusão de conta e dados](https://odevfigueiredo.github.io/Centavento/exclusao.html) · [Suporte](mailto:figueiredomotion@gmail.com) · [Versões e código-fonte](https://odevfigueiredo.github.io/Centavento/fontes.html)

@@ -93,9 +93,11 @@ class TransactionAttachmentDraft extends ChangeNotifier {
 enum _AttachmentAction { preview, download, remove }
 
 class TransactionAttachments extends StatelessWidget {
-  const TransactionAttachments({super.key, required this.draft});
+  const TransactionAttachments(
+      {super.key, required this.draft, this.readOnly = false});
 
   final TransactionAttachmentDraft draft;
+  final bool readOnly;
 
   String _text(BuildContext context, String pt, String en) =>
       context.locale.languageCode == 'pt' ? pt : en;
@@ -151,15 +153,17 @@ class TransactionAttachments extends StatelessWidget {
             ),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640, maxHeight: 480),
-              child: Image.memory(
-                content,
-                fit: BoxFit.contain,
-                cacheWidth: 1280,
-                errorBuilder: (_, __, ___) => Text(_text(
-                    dialogContext,
-                    'Não foi possível exibir a imagem.',
-                    'Could not preview the image.')),
-              ),
+              child: InteractiveViewer(
+                  maxScale: 5,
+                  child: Image.memory(
+                    content,
+                    fit: BoxFit.contain,
+                    cacheWidth: 1280,
+                    errorBuilder: (_, __, ___) => Text(_text(
+                        dialogContext,
+                        'Não foi possível exibir a imagem.',
+                        'Could not preview the image.')),
+                  )),
             ),
             actions: [
               TextButton(
@@ -233,8 +237,8 @@ class TransactionAttachments extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: InkWell(
-            onTap: isImage
-                ? () => _access(context, file, read, preview: true)
+            onTap: isImage || readOnly
+                ? () => _access(context, file, read, preview: isImage)
                 : null,
             borderRadius: BorderRadius.circular(8),
             child: Padding(
@@ -265,50 +269,56 @@ class TransactionAttachments extends StatelessWidget {
             ),
           ),
         ),
-        PopupMenuButton<_AttachmentAction>(
-          tooltip: _text(context, 'Ações do anexo', 'Attachment actions'),
-          enabled: !draft.busy,
-          onSelected: (action) {
-            switch (action) {
-              case _AttachmentAction.preview:
-                _access(context, file, read, preview: true);
-              case _AttachmentAction.download:
-                _access(context, file, read, preview: false);
-              case _AttachmentAction.remove:
-                draft.remove(file.id);
-                if (pending) return;
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(
-                    content: Text(_text(
-                      context,
-                      'O anexo será removido ao salvar.',
-                      'The attachment will be removed when you save.',
-                    )),
-                    action: SnackBarAction(
-                      label: _text(context, 'Desfazer', 'Undo'),
-                      onPressed: () => draft._restoreRemoval(file.id),
-                    ),
-                  ));
-            }
-          },
-          itemBuilder: (context) => [
-            if (isImage)
+        if (readOnly)
+          IconButton(
+              tooltip: 'Salvar cópia',
+              icon: const Icon(Icons.download_rounded),
+              onPressed: () => _access(context, file, read, preview: false))
+        else
+          PopupMenuButton<_AttachmentAction>(
+            tooltip: _text(context, 'Ações do anexo', 'Attachment actions'),
+            enabled: !draft.busy,
+            onSelected: (action) {
+              switch (action) {
+                case _AttachmentAction.preview:
+                  _access(context, file, read, preview: true);
+                case _AttachmentAction.download:
+                  _access(context, file, read, preview: false);
+                case _AttachmentAction.remove:
+                  draft.remove(file.id);
+                  if (pending) return;
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(
+                      content: Text(_text(
+                        context,
+                        'O anexo será removido ao salvar.',
+                        'The attachment will be removed when you save.',
+                      )),
+                      action: SnackBarAction(
+                        label: _text(context, 'Desfazer', 'Undo'),
+                        onPressed: () => draft._restoreRemoval(file.id),
+                      ),
+                    ));
+              }
+            },
+            itemBuilder: (context) => [
+              if (isImage)
+                PopupMenuItem(
+                  value: _AttachmentAction.preview,
+                  child:
+                      Text(_text(context, 'Prévia da imagem', 'Preview image')),
+                ),
               PopupMenuItem(
-                value: _AttachmentAction.preview,
-                child:
-                    Text(_text(context, 'Prévia da imagem', 'Preview image')),
+                value: _AttachmentAction.download,
+                child: Text(_text(context, 'Salvar cópia', 'Save a copy')),
               ),
-            PopupMenuItem(
-              value: _AttachmentAction.download,
-              child: Text(_text(context, 'Salvar cópia', 'Save a copy')),
-            ),
-            PopupMenuItem(
-              value: _AttachmentAction.remove,
-              child: Text('remove'.tr()),
-            ),
-          ],
-        ),
+              PopupMenuItem(
+                value: _AttachmentAction.remove,
+                child: Text('remove'.tr()),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -350,11 +360,13 @@ class TransactionAttachments extends StatelessWidget {
     return ListenableBuilder(
       listenable: draft,
       builder: (context, _) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
+        padding: readOnly
+            ? EdgeInsets.zero
+            : const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buttons(context, camera: camera),
+            if (!readOnly) _buttons(context, camera: camera),
             if (draft._picking) const LinearProgressIndicator(),
             FutureBuilder<List<StoredAttachment>>(
               future: draft.saved,
@@ -369,7 +381,8 @@ class TransactionAttachments extends StatelessWidget {
                       child: TextButton(
                         onPressed: draft._retrySaved,
                         child: Text(
-                            _text(context, 'Tentar novamente', 'Try again'), textAlign: TextAlign.center),
+                            _text(context, 'Tentar novamente', 'Try again'),
+                            textAlign: TextAlign.center),
                       ),
                     ),
                   );
@@ -379,7 +392,14 @@ class TransactionAttachments extends StatelessWidget {
                   return const LinearProgressIndicator();
                 }
                 return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (readOnly && (snapshot.data?.isNotEmpty ?? false))
+                      Text('Anexos (${snapshot.data!.length})',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold)),
                     for (final file in snapshot.data ?? const [])
                       if (!draft._removed.contains(file.id))
                         _row(context, file,

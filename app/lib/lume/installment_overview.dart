@@ -4,11 +4,19 @@ part of 'installments.dart';
 // issuing a separate database query for every candidate.
 List<InstallmentSeries> _groupPurchases(List<Transaction> rows) {
   final native = <String, List<Transaction>>{};
-  final legacy =
-      <(String, String, String?, int, String, int), List<Transaction>>{};
+  final originals = <String, Transaction>{};
   for (final row in rows) {
     if (_ordinal(row.transactionPk) != null) {
       (native[_series(row.transactionPk)] ??= []).add(row);
+    }
+  }
+  final legacy =
+      <(String, String, String?, int, String, int), List<Transaction>>{};
+  for (final row in rows) {
+    if (_ordinal(row.transactionPk) != null) continue;
+    if (canSplitExpense(row) &&
+        native.containsKey(_convertedKey(row.transactionPk))) {
+      originals[_convertedKey(row.transactionPk)] = row;
       continue;
     }
     final part = _legacyLabel(row);
@@ -24,8 +32,10 @@ List<InstallmentSeries> _groupPurchases(List<Transaction> rows) {
     (legacy[key] ??= []).add(row);
   }
   final groups = <InstallmentSeries>[];
-  for (final parts in native.values) {
-    final sorted = _ordered(parts);
+  for (final entry in native.entries) {
+    final sorted = _ordered(entry.value);
+    final original = originals[entry.key];
+    if (original != null) sorted.insert(0, original);
     groups.add(InstallmentSeries._(
         sorted.first.transactionPk, sorted, _seriesCount(sorted), false));
   }
@@ -33,7 +43,7 @@ List<InstallmentSeries> _groupPurchases(List<Transaction> rows) {
     final parts = entry.value;
     if (parts.length < 2 ||
         parts.map(_partOrdinal).toSet().length != parts.length) continue;
-    parts.sort((a, b) => _partOrdinal(a)!.compareTo(_partOrdinal(b)!));
+    parts.sort((a, b) => _partOrdinal(a).compareTo(_partOrdinal(b)));
     groups.add(InstallmentSeries._(
         parts.first.transactionPk, parts, entry.key.$4, true));
   }
