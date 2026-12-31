@@ -27,7 +27,7 @@ void main() {
   });
   test('Only balance is free, simulated Plus follows the plan', () {
     expect(PanelKind.values.where((p) => !p.requiresPlus), [PanelKind.Balance]);
-    expect(PanelKind.values.length, 11);
+    expect(PanelKind.values.length, 13);
     final access = PlayAccess(edition: true, endpoint: '');
     expect(access.widgetPlusUntil, 0);
     access.simulate(Plan.plus);
@@ -169,7 +169,7 @@ void main() {
     expect(calls, ['pin']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('Only goals and budgets show a progress bar in the 33 previews',
+  testWidgets('Only goals and budgets show a progress bar in the 39 previews',
       (tester) async {
     for (final kind in PanelKind.values)
       for (final grid in widgetGrids[kind]!) {

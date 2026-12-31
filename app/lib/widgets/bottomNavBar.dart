@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/lume/motion_preferences.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/centaventoGlyph.dart';
@@ -213,17 +214,27 @@ class _MobileDestination extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 16,
-                    height: 2,
-                    color: selected ? scheme.primary : Colors.transparent,
+                  AnimatedContainer(
+                    duration: CentaventoMotion.effectsEnabled(context)
+                        ? const Duration(milliseconds: 160)
+                        : Duration.zero,
+                    width: 48,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      color: selected
+                          ? scheme.primary.withOpacity(.15)
+                          : Colors.transparent,
+                    ),
+                    child: glyph != null
+                        ? CentaventoGlyph(
+                            name: glyph!,
+                            fallback: icon,
+                            size: 23,
+                            color: color)
+                        : Icon(icon, size: 23, color: color),
                   ),
-                  const SizedBox(height: 5),
-                  if (glyph != null)
-                    CentaventoGlyph(
-                        name: glyph!, fallback: icon, size: 23, color: color)
-                  else
-                    Icon(icon, size: 23, color: color),
                   if (showLabel) const SizedBox(height: 3),
                   if (showLabel)
                     Flexible(
@@ -237,6 +248,7 @@ class _MobileDestination extends StatelessWidget {
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: color,
                             fontSize: 10.5,
+                            letterSpacing: 0,
                             fontWeight:
                                 selected ? FontWeight.w700 : FontWeight.w500,
                           ),
@@ -279,9 +291,9 @@ class _MobileCreateButton extends StatelessWidget {
           excludeFromSemantics: true,
           child: Material(
             color: scheme.primary,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(16),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(16),
               excludeFromSemantics: true,
               onTap: onTap,
               onLongPress: onLongPress,

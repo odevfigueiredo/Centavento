@@ -1,4 +1,5 @@
 import 'package:budget/lume/play_access.dart';
+import 'package:budget/lume/category_types.dart';
 import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:flutter/material.dart';
@@ -254,6 +255,7 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
       _bankName(c, e.packageName, e.bank),
       e.operation.label,
       c.wallets[item.decision.walletId] ?? '',
+      c.categoryLabel(item.decision.categoryId) ?? '',
       _money(e.cents, e.currency),
       _date(e.at)
     ].join(' ').toLowerCase();
@@ -349,8 +351,8 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                             onPressed: batch.isEmpty || c.busy
                                 ? null
                                 : () => _confirmBatch(batch),
-                            child:
-                                Text('Confirmar seleção (${batch.length})', textAlign: TextAlign.center))))
+                            child: Text('Confirmar seleção (${batch.length})',
+                                textAlign: TextAlign.center))))
                 : null,
             body: !loaded
                 ? const Center(child: CircularProgressIndicator())
@@ -368,11 +370,15 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                 children: [
                                   if (c.error != null)
                                     _Notice(c.error!, error: true),
-                                  if (firstVisit)
-                                    _Welcome(onStart: _setup)
-                                  else ...[
-                                    if (!selecting)
+                                  if (!selecting) ...[
+                                    if (firstVisit)
+                                      _Welcome(onStart: _setup)
+                                    else
                                       _Overview(c, onSetup: _setup),
+                                    CategoryTypesLink(c.database,
+                                        onReturn: c.refresh),
+                                  ],
+                                  if (!firstVisit) ...[
                                     Wrap(
                                         spacing: 8,
                                         runSpacing: 4,
@@ -382,12 +388,16 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                           if (!selecting) ...[
                                             ChoiceChip(
                                                 label: Text(
-                                                    'Caixa de entrada (${pending.length})', textAlign: TextAlign.center),
+                                                    'Caixa de entrada (${pending.length})',
+                                                    textAlign:
+                                                        TextAlign.center),
                                                 selected: !history,
                                                 onSelected: (_) => setState(
                                                     () => history = false)),
                                             ChoiceChip(
-                                                label: const Text('Histórico', textAlign: TextAlign.center),
+                                                label: const Text('Histórico',
+                                                    textAlign:
+                                                        TextAlign.center),
                                                 selected: history,
                                                 onSelected: (_) => setState(
                                                     () => history = true)),
@@ -404,9 +414,12 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                                               !selecting;
                                                           selected.clear();
                                                         }),
-                                                child: Text(selecting
-                                                    ? 'Cancelar seleção'
-                                                    : 'Selecionar', textAlign: TextAlign.center)),
+                                                child: Text(
+                                                    selecting
+                                                        ? 'Cancelar seleção'
+                                                        : 'Selecionar',
+                                                    textAlign:
+                                                        TextAlign.center)),
                                         ]),
                                     if (_showSearch && !selecting) ...[
                                       TextField(
@@ -417,21 +430,26 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                           decoration: const InputDecoration(
                                               prefixIcon: Icon(Icons.search),
                                               hintText:
-                                                  'Banco, loja, conta ou valor')),
-                                      Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
-                                        for (final f in const [
-                                          'Todas',
-                                          'Entradas',
-                                          'Saídas',
-                                          'Conferir',
-                                          'Duplicadas'
-                                        ])
-                                          ChoiceChip(
-                                              selected: _filter == f,
-                                              label: Text(f, textAlign: TextAlign.center),
-                                              onSelected: (_) =>
-                                                  setState(() => _filter = f))
-                                      ]),
+                                                  'Banco, loja, categoria ou valor')),
+                                      Wrap(
+                                          alignment: WrapAlignment.center,
+                                          spacing: 6,
+                                          children: [
+                                            for (final f in const [
+                                              'Todas',
+                                              'Entradas',
+                                              'Saídas',
+                                              'Conferir',
+                                              'Duplicadas'
+                                            ])
+                                              ChoiceChip(
+                                                  selected: _filter == f,
+                                                  label: Text(f,
+                                                      textAlign:
+                                                          TextAlign.center),
+                                                  onSelected: (_) => setState(
+                                                      () => _filter = f))
+                                          ]),
                                       Text(items.length.toString() +
                                           ' de ' +
                                           all.length.toString() +
@@ -448,12 +466,14 @@ class _SmartSyncPageState extends State<SmartSyncPage> {
                                                       .map((x) => x.id));
                                                 }
                                               }),
-                                          child: Text(batch.length ==
-                                                  eligible.length
-                                              ? 'Limpar seleção'
-                                              : 'Selecionar elegíveis (' +
-                                                  eligible.length.toString() +
-                                                  ')', textAlign: TextAlign.center)),
+                                          child: Text(
+                                              batch.length == eligible.length
+                                                  ? 'Limpar seleção'
+                                                  : 'Selecionar elegíveis (' +
+                                                      eligible.length
+                                                          .toString() +
+                                                      ')',
+                                              textAlign: TextAlign.center)),
                                     if (selecting)
                                       const _Notice(
                                           'Você pode selecionar operações confirmadas que tenham conta, categoria e confiança suficientes.'),
@@ -524,7 +544,9 @@ class _Welcome extends StatelessWidget {
               'O processamento acontece neste aparelho, sem pedir senha bancária.',
               icon: Icons.lock_outline_rounded),
           FilledButton(
-              onPressed: onStart, child: const Text('Configurar Smart Sync', textAlign: TextAlign.center)),
+              onPressed: onStart,
+              child: const Text('Configurar Smart Sync',
+                  textAlign: TextAlign.center)),
         ]));
   }
 }
@@ -552,99 +574,137 @@ class _Overview extends StatelessWidget {
     final last = status.lastReceivedAt ??
         c.items.firstOrNull?.receivedAt ??
         c.items.firstOrNull?.event.at;
+    final colors = theme.colorScheme;
+    final signal = active
+        ? (theme.brightness == Brightness.dark
+            ? const Color(0xff81dfbc)
+            : const Color(0xff00654f))
+        : colors.primary;
+    int count(SmartState state) =>
+        c.items.where((item) => item.state == state).length;
     final stats = [
-      ('Detectadas', c.items.length),
-      (
-        'Automáticas',
-        c.items.where((e) => e.state == SmartState.automatic).length
-      ),
-      ('Pendentes', c.items.where((e) => e.state == SmartState.pending).length),
-      ('Duplicadas', status.duplicates),
-      (
-        'Descartadas',
-        status.discarded +
-            c.items.where((e) => e.state == SmartState.ignored).length
-      ),
-      ('Na fila', status.pending),
+      ('Pendentes', count(SmartState.pending), Icons.inbox_rounded),
+      ('Automáticas', count(SmartState.automatic), Icons.bolt_rounded),
+      ('Detectadas', c.items.length, Icons.notifications_none_rounded),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Panel(
-          highlight: active,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(active ? Icons.sensors_rounded : Icons.sensors_off_rounded,
-                  color: theme.colorScheme.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Text(headline, style: theme.textTheme.titleLarge)),
-              IconButton(
-                  tooltip: 'Atualizar serviço',
-                  onPressed: c.busy ? null : c.refresh,
-                  icon: const Icon(Icons.refresh)),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.alphaBlend(signal.withOpacity(.18), colors.surface),
+              colors.surface
             ]),
-            Text(
-                '${status.granted ? 'Acesso permitido' : 'Sem permissão'} · ${c.effectiveMode.label}'),
-            if (status.untrusted.isNotEmpty)
-              const _Notice(
-                  'Um aplicativo foi removido ou sua assinatura mudou. Confira a origem antes de remover e vincular novamente.',
-                  error: true),
-            const SizedBox(height: 6),
-            Text(
-                c.options.packages.isEmpty
-                    ? 'Nenhum aplicativo selecionado'
-                    : c.options.packages
-                        .map((s) => _bankName(c, s))
-                        .join(' • '),
-                style: theme.textTheme.bodySmall),
-            const Divider(height: 28),
-            Text(
-                last == null
-                    ? 'Nenhuma notificação processada'
-                    : 'Último aviso · ${_date(last)}',
-                style: theme.textTheme.bodySmall),
-            if (!active)
-              TextButton(
-                onPressed: c.busy
-                    ? null
-                    : !c.options.enabled || c.options.packages.isEmpty
-                        ? onSetup
-                        : !status.granted
-                            ? c.openSettings
-                            : c.refresh,
-                child: Text(!c.options.enabled || c.options.packages.isEmpty
-                    ? 'Configurar Smart Sync'
-                    : !status.granted
-                        ? 'Gerenciar acesso'
-                        : 'Verificar agora', textAlign: TextAlign.center),
-              ),
-          ])),
-      LayoutBuilder(builder: (context, box) {
-        final columns =
-            (box.maxWidth / (100 * MediaQuery.textScalerOf(context).scale(1)))
-                .floor()
-                .clamp(1, 3);
-        return Wrap(runSpacing: 14, children: [
-          for (final (label, count) in stats)
-            SizedBox(
-                width: box.maxWidth / columns,
-                child: Column(children: [
-                  Text('$count',
-                      style: theme.textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold)),
-                  Text(label,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall),
-                ])),
-        ]);
-      }),
-      const SizedBox(height: 18),
-      if (c.items.any((e) => e.state != SmartState.pending))
+        border: Border.all(color: signal.withOpacity(.27)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          CircleAvatar(
+              backgroundColor: signal.withOpacity(.14),
+              child: Icon(
+                  active ? Icons.sensors_rounded : Icons.sensors_off_rounded,
+                  color: signal)),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(headline,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+                Text(c.effectiveMode.label,
+                    style: theme.textTheme.bodySmall?.copyWith(color: signal)),
+              ])),
+          IconButton(
+              tooltip: 'Atualizar serviço',
+              onPressed: c.busy ? null : c.refresh,
+              icon: const Icon(Icons.refresh_rounded)),
+        ]),
+        if (status.untrusted.isNotEmpty)
+          const _Notice(
+              'Um aplicativo foi removido ou sua assinatura mudou. Confira a origem antes de remover e vincular novamente.',
+              error: true),
+        const SizedBox(height: 12),
+        Text(c.options.packages.isEmpty
+            ? 'Nenhum aplicativo selecionado'
+            : c.options.packages.map((s) => _bankName(c, s)).join(' • ')),
         Text(
-            'Mais recente · ${_stateLabel(c.items.firstWhere((e) => e.state != SmartState.pending).state)}',
-            style: theme.textTheme.bodySmall),
-      const SizedBox(height: 6),
-    ]);
+            last == null
+                ? 'Nenhuma notificação processada'
+                : 'Último aviso · ${_date(last)}',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: colors.onSurfaceVariant)),
+        if (!active)
+          FilledButton.tonal(
+              onPressed: c.busy
+                  ? null
+                  : !c.options.enabled || c.options.packages.isEmpty
+                      ? onSetup
+                      : !status.granted
+                          ? c.openSettings
+                          : c.refresh,
+              child: Text(
+                  !c.options.enabled || c.options.packages.isEmpty
+                      ? 'Configurar Smart Sync'
+                      : !status.granted
+                          ? 'Gerenciar acesso'
+                          : 'Verificar agora',
+                  textAlign: TextAlign.center)),
+        const SizedBox(height: 16),
+        LayoutBuilder(builder: (context, box) {
+          final narrow =
+              box.maxWidth < 270 * MediaQuery.textScalerOf(context).scale(1);
+          return Flex(
+              direction: narrow ? Axis.vertical : Axis.horizontal,
+              children: [
+                for (final (label, value, icon) in stats)
+                  SizedBox(
+                      width: narrow ? box.maxWidth : box.maxWidth / 3,
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Flex(
+                              direction:
+                                  narrow ? Axis.horizontal : Axis.vertical,
+                              children: [
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(icon, size: 18, color: signal),
+                                  const SizedBox(width: 5),
+                                  Text('$value',
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                              fontWeight: FontWeight.bold))
+                                ]),
+                                if (narrow) const SizedBox(width: 14),
+                                Text(label,
+                                    style: theme.textTheme.bodySmall,
+                                    textAlign: TextAlign.center),
+                              ])))
+              ]);
+        }),
+        Theme(
+            data: theme.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 10),
+                title: Text('Detalhes da captura',
+                    style: theme.textTheme.labelLarge),
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(status.granted ? 'Acesso permitido' : 'Sem permissão'),
+                  Text('Na fila · ${status.pending}'),
+                  Text('Duplicadas · ${status.duplicates}'),
+                  Text(
+                      'Descartadas · ${status.discarded + count(SmartState.ignored)}'),
+                  if (c.items.any((e) => e.state != SmartState.pending))
+                    Text(
+                        'Mais recente · ${_stateLabel(c.items.firstWhere((e) => e.state != SmartState.pending).state)}'),
+                ])),
+      ]),
+    );
   }
 }
 
@@ -675,8 +735,20 @@ class _ItemTile extends StatelessWidget {
             if (onTap != null && checked == null)
               const Icon(Icons.chevron_right),
           ]),
-          Text(_money(event.cents, event.currency),
-              style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Row(children: [
+            Icon(
+                event.income
+                    ? Icons.south_west_rounded
+                    : Icons.north_east_rounded,
+                size: 18,
+                color: theme.colorScheme.primary),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Text(_money(event.cents, event.currency),
+                    style: theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800))),
+          ]),
           const SizedBox(height: 6),
           Text(
               '${_bankName(c, event.packageName, event.bank)} · ${_date(event.at)}',

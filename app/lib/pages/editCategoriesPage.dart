@@ -1,5 +1,6 @@
 import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/lume/play_categories.dart';
+import 'package:budget/lume/category_types.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -102,6 +103,12 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
           ),
         ],
         slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: CategoryTypesLink(database),
+            ),
+          ),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsetsDirectional.only(bottom: 8.0),

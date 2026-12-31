@@ -18,14 +18,26 @@ enum PanelKind {
   Review('Smart Sync', 'Smart Sync'),
   Next('Por vir · próximo mês', 'Upcoming · next month'),
   Late('Atrasados', 'Overdue'),
-  Today('Gastos de hoje', 'Spent today');
+  Today('Gastos de hoje', 'Spent today'),
+  WeekChart('Gráfico · 7 dias', 'Chart · 7 days'),
+  MonthChart('Gráfico · 6 meses', 'Chart · 6 months');
 
   const PanelKind(this.pt, this.en);
   final String pt, en;
   bool get requiresPlus => this != Balance;
+  bool get chart => this == WeekChart || this == MonthChart;
   bool get account =>
-      this == Quick || this == Balance || this == Today || this == Flow;
+      chart ||
+      this == Quick ||
+      this == Balance ||
+      this == Today ||
+      this == Flow;
 }
+
+DateTime chartBoundary(PanelKind kind, DateTime now, int index) =>
+    kind == PanelKind.WeekChart
+        ? DateTime(now.year, now.month, now.day - 6 + index)
+        : DateTime(now.year, now.month - 5 + index);
 
 typedef PanelData = Map<String, Object>;
 
@@ -73,10 +85,55 @@ class WidgetData {
         displayLocale: locale);
   }
 
+  Future<PanelData> _chart(PanelKind kind, TransactionWallet wallet) async {
+    final daily = kind == PanelKind.WeekChart;
+    final count = daily ? 7 : 6;
+    final labels = <String>[];
+    final incoming = <double>[], outgoing = <double>[];
+    DateTime boundary(int index) => chartBoundary(kind, now, index);
+    for (var i = 0; i < count; i++) {
+      final flow = await watchAccountFlow(
+              db, wallet.walletPk, boundary(i), boundary(i + 1))
+          .first;
+      incoming.add(flow.income.abs());
+      outgoing.add(flow.expense.abs());
+      labels.add(daily
+          ? DateFormat('dd').format(boundary(i))
+          : DateFormat.MMM(locale).format(boundary(i)).replaceAll('.', ''));
+    }
+    PanelData series(List<double> values, bool income) {
+      final peak = values.reduce((a, b) => a > b ? a : b);
+      final label = income ? tr('Renda', 'Income') : tr('Gastos', 'Expenses');
+      final period = daily ? tr('7 dias', '7 days') : tr('6 meses', '6 months');
+      return {
+        'title': '$label · $period',
+        'shortTitle': label,
+        'tone': income ? 'in' : 'out',
+        'value': money(wallet, values.fold<double>(0, (a, b) => a + b)),
+        'bars': [
+          for (final v in values) peak > 0 ? (100 * v / peak).round() : 0
+        ],
+        'labels': labels,
+        'note': '${wallet.name} · $updated',
+        'description': [
+          for (var i = 0; i < count; i++)
+            '${labels[i]} · ${money(wallet, values[i])}'
+        ].join(', '),
+      };
+    }
+
+    return {
+      ...series(outgoing, false),
+      'incoming': series(incoming, true),
+      'until': widgetDate(tomorrow)
+    };
+  }
+
   Future<PanelData> account(PanelKind kind, String ref) async {
     final wallet = wallets.indexedByPk[ref];
     if (wallet == null) return {'missing': true};
     final name = wallet.name;
+    if (kind.chart) return _chart(kind, wallet);
     if (kind == PanelKind.Balance) {
       final balance =
           (await balances).firstWhere((e) => e.wallet.walletPk == ref);

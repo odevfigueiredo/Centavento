@@ -36,6 +36,7 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/struct/initializeBiometrics.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/widgets/textInput.dart' show centaventoSearchDecoration;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -146,8 +147,21 @@ class SettingsPageFrameworkState extends State<SettingsPageFramework> {
   }
 }
 
-class _SettingsContent extends StatelessWidget {
+class _SettingsContent extends StatefulWidget {
   const _SettingsContent();
+
+  @override
+  State<_SettingsContent> createState() => _SettingsContentState();
+}
+
+class _SettingsContentState extends State<_SettingsContent> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,20 +170,6 @@ class _SettingsContent extends StatelessWidget {
     final locale = appStateSettings['locale'].toString();
     final language = languageNamesJSON[locale] as String?;
     final groups = [
-      if (isPlayEdition)
-        _SettingsGroup(
-          title: 'Centavento',
-          entries: [
-            _SettingLink(
-              icon: Icons.workspace_premium_outlined,
-              title: 'Planos do Centavento',
-              description: isPlanPreview
-                  ? 'Testar Grátis e Plus sem cobrança'
-                  : 'Grátis e Plus · Restaurar compras',
-              open: () => open(const PremiumPage()),
-            ),
-          ],
-        ),
       _SettingsGroup(
         title: copy('Interface', 'Interface'),
         entries: [
@@ -187,6 +187,15 @@ class _SettingsContent extends StatelessWidget {
                 copy('Cartões e gráficos do início', 'Home cards and charts'),
             open: () => open(const EditHomePage()),
           ),
+          if (hasAndroidPanels)
+            _SettingLink(
+              icon: Icons.widgets_outlined,
+              title: copy('Widgets do Android', 'Android widgets'),
+              description: copy(
+                  'Atalhos e informações na tela inicial',
+                  'Shortcuts and information on your home screen'),
+              open: () => open(const WidgetSettingsPage()),
+            ),
           _SettingLink(
             icon: Icons.view_week_outlined,
             title: copy('Barra de navegação', 'Navigation bar'),
@@ -297,18 +306,19 @@ class _SettingsContent extends StatelessWidget {
         title: copy('Dados e segurança', 'Data and security'),
         entries: [
           _SettingLink(
+            icon: Icons.cloud_outlined,
+            title: copy('Backup e sincronização', 'Backup and synchronization'),
+            description: copy('Cópias, restauração e exportação',
+                'Backups, restore and export'),
+            aliases: 'google drive servidor recuperar salvar',
+            open: () => openLumeStudio(context, 3),
+          ),
+          _SettingLink(
             icon: Icons.file_upload_outlined,
             title: copy('Importar dados', 'Import data'),
             description: copy('CSV e pendências de um backup',
                 'CSV and upcoming entries from a backup'),
             open: () => openLumeStudio(context, 1),
-          ),
-          _SettingLink(
-            icon: Icons.storage_outlined,
-            title: copy('Backup e sincronização', 'Backup and synchronization'),
-            description: copy('Cópias, exportação e conexão com o servidor',
-                'Backups, export and server connection'),
-            open: () => openLumeStudio(context, 3),
           ),
           if (authAvailable || appStateSettings['requireAuth'] == true)
             _SettingLink(
@@ -320,35 +330,19 @@ class _SettingsContent extends StatelessWidget {
               )),
             ),
           _SettingLink(
-            icon: Icons.delete_outline_rounded,
-            title: copy('Apagar dados do dispositivo', 'Erase device data'),
-            description: copy('Exclui a base local após a confirmação',
-                'Erase the local database after confirmation'),
-            open: () => deleteAllDataFlow(context),
+            icon: Icons.history_rounded,
+            title: copy('Histórico de alterações', 'Activity history'),
+            open: () => open(ActivityPage()),
           ),
         ],
       ),
       _SettingsGroup(
         title: copy('Utilitários', 'Utilities'),
         entries: [
-          if (hasAndroidPanels)
-            _SettingLink(
-              icon: Icons.widgets_outlined,
-              title: copy('Widgets do Android', 'Android widgets'),
-              description: copy(
-                  'Adicionar à tela inicial e escolher dados visíveis',
-                  'Add to home screen and choose visible data'),
-              open: () => open(const WidgetSettingsPage()),
-            ),
           _SettingLink(
             icon: Icons.call_split_rounded,
             title: copy('Dividir despesas', 'Split expenses'),
             open: () => open(BillSplitter()),
-          ),
-          _SettingLink(
-            icon: Icons.history_rounded,
-            title: copy('Histórico de alterações', 'Activity history'),
-            open: () => open(ActivityPage()),
           ),
           if (notificationsGlobalEnabled)
             _SettingLink(
@@ -365,6 +359,21 @@ class _SettingsContent extends StatelessWidget {
                   'Review notifications from authorized banks'),
               open: () => open(SmartSyncPage(controller: smartSync)),
             ),
+        ],
+      ),
+      _SettingsGroup(
+        title: 'Centavento',
+        entries: [
+          if (isPlayEdition)
+            _SettingLink(
+              icon: Icons.workspace_premium_outlined,
+              title: 'Planos do Centavento',
+              description: isPlanPreview
+                  ? 'Testar Grátis e Plus sem cobrança'
+                  : 'Grátis e Plus · Restaurar compras',
+              aliases: 'assinatura mensal anual vitalício',
+              open: () => open(const PremiumPage()),
+            ),
           _SettingLink(
             icon: Icons.info_outline_rounded,
             title: copy('Sobre o Centavento', 'About Centavento'),
@@ -372,8 +381,34 @@ class _SettingsContent extends StatelessWidget {
           ),
         ],
       ),
+      _SettingsGroup(
+        title: copy('Neste dispositivo', 'On this device'),
+        entries: [
+          _SettingLink(
+            icon: Icons.delete_outline_rounded,
+            title: copy('Apagar dados do dispositivo', 'Erase device data'),
+            description: copy('Exclui a base local após a confirmação',
+                'Erase the local database after confirmation'),
+            destructive: true,
+            open: () => deleteAllDataFlow(context),
+          ),
+        ],
+      ),
     ];
 
+    final terms = menuSearchText(_search.text.trim()).split(RegExp(r'\s+'));
+    final visible = <_SettingsGroup>[];
+    for (final group in groups) {
+      final entries = group.entries.where((entry) {
+        final label = menuSearchText([
+          group.title, entry.title, entry.description ?? '', entry.aliases
+        ].join(' '));
+        return terms.every(label.contains);
+      }).toList();
+      if (entries.isNotEmpty) {
+        visible.add(_SettingsGroup(title: group.title, entries: entries));
+      }
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
       child: LayoutBuilder(
@@ -388,7 +423,31 @@ class _SettingsContent extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final group in groups)
+                SizedBox(
+                  width: constraints.maxWidth,
+                  child: TextField(
+                    controller: _search,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.search,
+                    decoration: centaventoSearchDecoration(
+                      constraints.maxWidth < 255 * scale
+                          ? copy('Buscar', 'Search')
+                          : copy('Buscar nas configurações', 'Search settings'),
+                      onClear: _search.text.isEmpty
+                          ? null
+                          : () => setState(_search.clear),
+                      clearLabel: copy('Limpar busca', 'Clear search'),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                if (visible.isEmpty)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(copy('Nenhuma configuração encontrada',
+                        'No matching settings')),
+                  ),
+                for (final group in visible)
                   SizedBox(width: width, child: group),
               ],
             ),
@@ -433,13 +492,7 @@ class _SettingsGroup extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Material(
       color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-            (appStateSettings['lumeRadius'] as num? ?? 16).toDouble()),
-        side: appStateSettings['lumeSurfaceLines'] == false
-            ? BorderSide.none
-            : BorderSide(color: scheme.outlineVariant),
-      ),
+      shape: theme.cardTheme.shape,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -456,7 +509,9 @@ class _SettingsGroup extends StatelessWidget {
             ),
           ),
           for (final (index, entry) in entries.indexed) ...[
-            if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            if (index > 0)
+              Divider(height: 1, indent: 66, endIndent: 16,
+                  color: scheme.outlineVariant.withOpacity(.55)),
             entry,
           ],
           const SizedBox(height: 4),
@@ -472,21 +527,29 @@ class _SettingLink extends StatelessWidget {
     required this.title,
     required this.open,
     this.description,
+    this.aliases = '',
+    this.destructive = false,
   });
 
   final IconData icon;
   final String title;
   final String? description;
+  final String aliases;
+  final bool destructive;
   final VoidCallback open;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final accent = destructive ? scheme.error : scheme.primary;
     return Semantics(
       button: true,
       child: InkWell(
-        onTap: open,
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          open();
+        },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
@@ -497,17 +560,20 @@ class _SettingLink extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(.09),
+                    color: accent.withOpacity(.10),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, size: 20, color: scheme.primary),
+                  child: Icon(icon, size: 20, color: accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                     child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: theme.textTheme.titleSmall),
+                    Text(title, style: theme.textTheme.titleSmall?.copyWith(
+                      color: destructive ? accent : scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    )),
                     if (description != null &&
                         appStateSettings['showExtraInfoText'] != false)
                       Padding(

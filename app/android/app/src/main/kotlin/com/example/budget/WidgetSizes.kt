@@ -15,6 +15,8 @@ internal val widgetSizes: Map<Panel, Map<String, Class<out AppWidgetProvider>>> 
     Panel.Due to mapOf("3x2" to DueWidget3x2::class.java, "4x2" to DueWidget4x2::class.java, "4x3" to DueWidget::class.java),
     Panel.Review to mapOf("2x1" to ReviewWidget2x1::class.java, "4x1" to ReviewWidget::class.java, "4x2" to ReviewWidget4x2::class.java),
     Panel.Quick to mapOf("1x1" to QuickWidget1x1::class.java, "2x1" to QuickWidget2x1::class.java, "4x1" to QuickWidget::class.java),
+    Panel.WeekChart to mapOf("3x2" to WeekChartWidget3x2::class.java, "4x2" to WeekChartWidget::class.java, "4x3" to WeekChartWidget4x3::class.java),
+    Panel.MonthChart to mapOf("3x2" to MonthChartWidget3x2::class.java, "4x2" to MonthChartWidget::class.java, "4x3" to MonthChartWidget4x3::class.java),
     Panel.Flow to mapOf("3x2" to FlowWidget3x2::class.java, "4x2" to FlowWidget::class.java, "4x3" to FlowWidget4x3::class.java)
 )
 
@@ -38,5 +40,11 @@ class ReviewWidget2x1 : CentaventoWidget(Panel.Review)
 class ReviewWidget4x2 : CentaventoWidget(Panel.Review)
 class QuickWidget1x1 : CentaventoWidget(Panel.Quick)
 class QuickWidget2x1 : CentaventoWidget(Panel.Quick)
+class WeekChartWidget3x2 : CentaventoWidget(Panel.WeekChart)
+class WeekChartWidget : CentaventoWidget(Panel.WeekChart)
+class WeekChartWidget4x3 : CentaventoWidget(Panel.WeekChart)
+class MonthChartWidget3x2 : CentaventoWidget(Panel.MonthChart)
+class MonthChartWidget : CentaventoWidget(Panel.MonthChart)
+class MonthChartWidget4x3 : CentaventoWidget(Panel.MonthChart)
 class FlowWidget3x2 : CentaventoWidget(Panel.Flow)
 class FlowWidget4x3 : CentaventoWidget(Panel.Flow)

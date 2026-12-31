@@ -67,6 +67,7 @@ IconData panelIcon(PanelKind k) => switch (k) {
       PanelKind.Budget => PanelSymbol.budget.icon,
       PanelKind.Due => Icons.event_note_outlined,
       PanelKind.Next => PanelSymbol.calendar.icon,
+      PanelKind.WeekChart || PanelKind.MonthChart => Icons.bar_chart_rounded,
       PanelKind.Flow => PanelSymbol.flow.icon,
       PanelKind.Quick => Icons.add_rounded,
       PanelKind.Review => Icons.inbox_outlined,
@@ -211,6 +212,8 @@ PanelPalette defaultPanelPalette(PanelKind kind) => switch (kind) {
       PanelKind.Due || PanelKind.Late => PanelPalette.sunset,
       PanelKind.Flow || PanelKind.Budget => PanelPalette.lagoon,
       PanelKind.Next => PanelPalette.mist,
+      PanelKind.WeekChart => PanelPalette.night,
+      PanelKind.MonthChart => PanelPalette.jade,
     };
 
 class PanelSample extends StatelessWidget {
@@ -254,6 +257,14 @@ class PanelSample extends StatelessWidget {
       PanelKind.Review => (
           t('3 sugestões', '3 suggestions'),
           'Smart Sync',
+          0.0
+        ),
+      PanelKind.WeekChart || PanelKind.MonthChart => (
+          currency +
+              (kind == PanelKind.WeekChart
+                  ? t('382,50', '382.50')
+                  : t('9.240,00', '9,240.00')),
+          t('Toque no gráfico para ver a renda', 'Tap chart for income'),
           0.0
         ),
       PanelKind.Flow => (
@@ -435,6 +446,25 @@ class PanelSample extends StatelessWidget {
           ];
           final linesOfText = <Widget>[
             ...(style.valueFirst ? main.reversed : main),
+            if (kind.chart && style.showValue)
+              SizedBox(
+                  height: 46,
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final height in kind == PanelKind.WeekChart
+                            ? [14, 22, 12, 30, 16, 28, 36]
+                            : [18, 26, 16, 32, 28, 36])
+                          Expanded(
+                              child: Container(
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  height: height.toDouble(),
+                                  decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(5),
+                                      color: p.accent.withOpacity(.87)))),
+                        Icon(Icons.swap_vert_rounded, size: 20, color: p.accent)
+                      ])),
             if (progress > 0 && !tiny && style.showProgress && style.showValue)
               ClipRRect(
                   borderRadius: BorderRadius.circular(20),

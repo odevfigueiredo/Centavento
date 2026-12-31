@@ -202,9 +202,8 @@ class SmartLedger {
       final parent = await (db.select(db.categories)
             ..where((r) => r.categoryPk.equals(category.mainCategoryPk!)))
           .getSingleOrNull();
-      if (parent == null ||
-          parent.income != event.income ||
-          parent.mainCategoryPk != null) {
+      // The selected subcategory determines direction independently.
+      if (parent == null || parent.mainCategoryPk != null) {
         throw const FormatException('Confira a categoria principal.');
       }
     }

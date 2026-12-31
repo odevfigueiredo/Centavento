@@ -186,7 +186,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    _PlusCover(paid: paid, animate: animate),
+                                    PlusCover(paid: paid, animate: animate),
                                     if (widget.reason != null && !paid)
                                       Padding(
                                           padding:
@@ -212,7 +212,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                     ],
                                     if (store.configured) ...[
                                       const SizedBox(height: 12),
-                                      if (store.busy)
+                                      if (store.showProgress)
                                         const LinearProgressIndicator(),
                                       if (store.message != null &&
                                           store.message !=
@@ -576,8 +576,8 @@ class _Entrance extends StatelessWidget {
   }
 }
 
-class _PlusCover extends StatelessWidget {
-  const _PlusCover({required this.paid, required this.animate});
+class PlusCover extends StatelessWidget {
+  const PlusCover({super.key, required this.paid, required this.animate});
   final bool paid, animate;
   @override
   Widget build(BuildContext context) {

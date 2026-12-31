@@ -214,6 +214,30 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_due" />
         </receiver>
+        <receiver android:name=".WeekChartWidget3x2" android:label="@string/cv_week_chart" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_week_chart_3x2" />
+        </receiver>
+        <receiver android:name=".WeekChartWidget" android:label="@string/cv_week_chart" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_week_chart" />
+        </receiver>
+        <receiver android:name=".WeekChartWidget4x3" android:label="@string/cv_week_chart" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_week_chart_4x3" />
+        </receiver>
+        <receiver android:name=".MonthChartWidget3x2" android:label="@string/cv_month_chart" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_month_chart_3x2" />
+        </receiver>
+        <receiver android:name=".MonthChartWidget" android:label="@string/cv_month_chart" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_month_chart" />
+        </receiver>
+        <receiver android:name=".MonthChartWidget4x3" android:label="@string/cv_month_chart" android:exported="false" android:enabled="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cv_month_chart_4x3" />
+        </receiver>
         <receiver android:name=".FlowWidget" android:label="@string/cv_flow" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

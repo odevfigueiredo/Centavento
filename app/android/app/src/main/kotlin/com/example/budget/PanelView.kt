@@ -96,7 +96,10 @@ internal class PanelView(
         }
         return bitmap
     }
-    private val data = currentSnapshot(snapshot)
+    private val current = if (visible || panel == Panel.Quick) currentSnapshot(snapshot) else JSONObject()
+    private val chart = (panel == Panel.WeekChart || panel == Panel.MonthChart) && current.has("incoming")
+    private val chartIncome = chart && config.optBoolean("chartIncome")
+    private val data = if (chartIncome) current.optJSONObject("incoming") ?: JSONObject() else current
     private val defaultTitle by lazy {
         val locale = Configuration(context.resources.configuration).apply {
             setLocale(if (english) Locale.ENGLISH else Locale.forLanguageTag("pt-BR"))
@@ -214,6 +217,42 @@ internal class PanelView(
         return bitmap
     }
 
+    private fun chartBitmap(width: Int, height: Int): Bitmap {
+        val w = width.coerceIn(100, 440)
+        val h = height.coerceIn(40, 160)
+        val result = Bitmap.createBitmap(w * 2, h * 2, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result).apply { scale(2f, 2f) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 11f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(family, Typeface.BOLD)
+        }
+        val bars = data.optJSONArray("bars") ?: return result
+        val labels = data.optJSONArray("labels") ?: return result
+        val count = minOf(7, bars.length(), labels.length())
+        if (count == 0) return result
+        val step = (w - 26f) / count
+        val bottom = h - 17f
+        for (i in 0 until count) {
+            val center = step * (i + .5f)
+            val half = minOf(16f, step * .31f)
+            val pct = bars.optInt(i).coerceIn(0, 100)
+            paint.color = ink
+            paint.alpha = 32
+            canvas.drawRoundRect(center-half, 5f, center+half, bottom, 4f, 4f, paint)
+            paint.color = if (chartIncome) income else expense
+            if (pct > 0) canvas.drawRoundRect(center-half, bottom-maxOf(2f, (bottom-5)*pct/100f),
+                center+half, bottom, 4f, 4f, paint)
+            paint.color = ink
+            val label = labels.optString(i)
+            if (step >= paint.measureText(label) || i % 2 == 0) canvas.drawText(label, center, h-4f, paint)
+        }
+        paint.color = accent
+        paint.textSize = 20f
+        canvas.drawText("⇅", w-12f, h*.5f+5f, paint)
+        return result
+    }
+
     private fun render(width: Int, height: Int): RemoteViews {
         val hostW = width.coerceAtLeast(48)
         val hostH = height.coerceAtLeast(48)
@@ -246,7 +285,7 @@ internal class PanelView(
         val py = when {
             quick -> 0
             h < 80 -> 2
-            h < 130 || data.has("rows") -> 7
+            h < 130 || data.has("rows") || chart -> 7
             else -> 12
         }
         // Some launchers include the host's 8dp inset on each side in SizeF.
@@ -267,6 +306,9 @@ internal class PanelView(
             view.setTextViewText(amountIds[i], "")
         }
         view.setTextViewText(R.id.cv_note, "")
+        show(R.id.cv_chart, false)
+        view.setImageViewResource(R.id.cv_chart, 0)
+        view.setContentDescription(R.id.cv_chart, "")
         if (quick) {
             for (id in intArrayOf(R.id.cv_heading, R.id.cv_top_value, R.id.cv_value, R.id.cv_bar, R.id.cv_note)) show(id, false)
             val ids = listOf(R.id.cv_expense, R.id.cv_income, R.id.cv_transfer)
@@ -327,12 +369,12 @@ internal class PanelView(
         val flow = panel == Panel.Flow
         val showValue = !ready || style.optBoolean("showValue", true)
         val wantsTitle = !ready || style.optBoolean("showTitle", true)
-        val large = space > 88 * scale && (!flow || space >= 65 * scale + 2 * rowHeight)
+        val large = space > 88 * scale && (!chart || space > 175 * scale) && (!flow || space >= 65 * scale + 2 * rowHeight)
         val maxSize = ((if (large) 30 else 18) * zoom).toInt()
         val valueHeight = if (showValue) (maxSize * 1.28f).toInt() + 2 else 0
         val headHeight = maxOf(if (icons) 30 else 0, (titleSp * 1.5f * scale).toInt())
         val hasTitle = !showValue || ((wantsTitle || icons) && space >= headHeight + valueHeight * scale)
-        val minimumRows = if (flow) 2 else if ((rows?.length() ?: 0) > 0) 1 else 0
+        val minimumRows = if (flow) 2 else if (chart || (rows?.length() ?: 0) > 0) 1 else 0
         val action = icons && hasTitle && position("titleAlign") == (Gravity.START or Gravity.CENTER_VERTICAL) &&
             ready && room >= 222 * scale && space >= 48 + (valueHeight + 19) * scale + minimumRows * rowHeight
         val titleHeight = if (!hasTitle) 0 else if (action) 48 else headHeight
@@ -387,9 +429,16 @@ internal class PanelView(
             remaining -= 18
         }
         val note = data.optString("note")
-        val reserve = if (flow && remaining >= 2 * rowHeight) 2 * rowHeight else 0
+        val reserve = if (chart) 56 else if (flow && remaining >= 2 * rowHeight) 2 * rowHeight else 0
         val showNote = detail && ready && note.isNotBlank() && remaining - reserve >= 19 * scale * detailZoom
         if (showNote) remaining -= (19 * scale * detailZoom).toInt()
+        if (chart && ready && showValue && remaining >= 36) {
+            show(R.id.cv_chart, true)
+            view.setImageViewBitmap(R.id.cv_chart, chartBitmap(room, remaining))
+            val hint = if (chartIncome) tr("Mostrar gastos","Show expenses") else tr("Mostrar renda","Show income")
+            view.setContentDescription(R.id.cv_chart, data.optString("description") + ". " + hint)
+            tap(R.id.cv_chart, "chart")
+        }
         val count = if (detail && ready && showValue && room >= 164 * scale && (!flow || remaining >= 2 * rowHeight))
             minOf(3, rows?.length() ?: 0, (remaining / rowHeight).coerceAtLeast(0)) else 0
         show(R.id.cv_note, showNote)

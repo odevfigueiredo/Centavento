@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/lume/installments.dart';
+import 'package:budget/lume/category_types.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -30,6 +31,8 @@ void main() {
     for (final (family, path) in const [
       ('DMSans', 'assets/fonts/DMSans-Regular.ttf'),
       ('DMSans', 'assets/fonts/DMSans-Bold.ttf'),
+      ('Inter', 'assets/fonts/Inter-Regular.ttf'),
+      ('InstrumentSerif', 'assets/fonts/InstrumentSerif-Regular.ttf'),
       ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
     ]) {
       await (FontLoader(family)..addFont(rootBundle.load(path))).load();
@@ -308,6 +311,121 @@ void main() {
     ];
     expect(await InstallmentPlans(db).seriesFor(entries.first), isNull);
   });
+  for (final types in [false, true]) {
+    testWidgets(
+        types
+            ? 'classifica pais e filhos separadamente'
+            : 'separa parcelas pagas e futuras com centavos exatos',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      sharedPreferences = await SharedPreferences.getInstance();
+      appStateSettings = await getDefaultPreferences();
+      final db = database = FinanceDatabase(NativeDatabase.memory());
+      final boundary = GlobalKey();
+      fixture.resize(tester, const Size(390, 844));
+      final wallet = (await tester.runAsync(() async {
+        final w = await db.into(db.wallets).insertReturning(
+            WalletsCompanion.insert(
+                walletPk: const Value('0'),
+                name: 'Conta principal',
+                currency: const Value('BRL'),
+                order: 0));
+        final category = await db.into(db.categories).insertReturning(
+            CategoriesCompanion.insert(
+                categoryPk: const Value('shop'),
+                name: 'Casa',
+                iconName: const Value('centavento-home.png'),
+                order: 0));
+        for (final name in ['Energia', 'Aluguel', 'Internet']) {
+          await db.into(db.categories).insert(CategoriesCompanion.insert(
+              categoryPk: Value(name),
+              name: name,
+              mainCategoryPk: const Value('shop'),
+              order: 1));
+        }
+        await db.into(db.categories).insert(CategoriesCompanion.insert(
+            categoryPk: const Value('tr'),
+            name: 'Transporte',
+            iconName: const Value('centavento-transport.png'),
+            order: 2));
+        final plans = InstallmentPlans(db);
+        final id = await plans.create(
+            title: 'Sofá da sala',
+            totalMinor: 120001,
+            count: 3,
+            first: DateTime(2028, 1, 10),
+            wallet: w,
+            category: category);
+        await (db.update(db.transactions)
+              ..where((r) => r.transactionPk.equals(firstInstallmentId(id))))
+            .write(const TransactionsCompanion(paid: Value(true)));
+        await plans.create(
+            title: 'Notebook',
+            totalMinor: 358800,
+            count: 12,
+            first: DateTime(2028, 3, 8),
+            wallet: w,
+            category: category);
+        return w;
+      }))!;
+      try {
+        await tester.pumpWidget(fixture.Harness(
+            boundary: boundary,
+            wallets: [wallet],
+            textScale: 1,
+            page: types ? CategoryTypesPage(db) : const InstallmentsPage()));
+        if (types) {
+          await fixture.waitVisible(tester, find.text('Aluguel'));
+          await tester.tap(find.byKey(const ValueKey('income-Aluguel')));
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 100)));
+          await tester.pumpAndSettle();
+          final rows = await db.select(db.categories).get();
+          expect(rows.singleWhere((c) => c.categoryPk == 'Aluguel').income,
+              isTrue);
+          expect(
+              rows.singleWhere((c) => c.categoryPk == 'shop').income, isFalse);
+          await fixture.capture(tester, boundary, 'tipos-categorias');
+          await tester.enterText(find.byType(TextField), 'aluguel');
+          await tester.pumpAndSettle();
+          expect(find.text('Energia'), findsNothing);
+          expect(find.text('Casa'), findsOneWidget);
+        } else {
+          await fixture.waitVisible(tester, find.text('Sofá da sala'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('4.388,00'), findsOneWidget);
+          expect(find.textContaining('1.200,01'), findsOneWidget);
+          expect(find.textContaining('Faltam 2'), findsOneWidget);
+          await fixture.capture(tester, boundary, 'parcelas-abertas');
+          await tester.tap(find.text('Sofá da sala'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('Parcela 3/3'), findsOneWidget);
+          await tester.tap(find.text('Já pagas'));
+          await tester.pumpAndSettle();
+          expect(find.text('Notebook'), findsNothing);
+          expect(find.textContaining('400,01'), findsWidgets);
+          await fixture.capture(tester, boundary, 'parcelas-pagas');
+        }
+        fixture.resize(tester, const Size(320, 640));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        var closed = false;
+        final closing = db.close().then((_) => closed = true);
+        for (var tick = 0; !closed && tick < 20; tick++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (!closed) {
+            await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 15)));
+          }
+        }
+        expect(closed, isTrue);
+        await closing;
+      }
+    });
+  }
+
   testWidgets('Por vir creates a series and any member opens bulk editing',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

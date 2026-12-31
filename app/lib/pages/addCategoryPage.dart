@@ -116,8 +116,10 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
     return;
   }
 
+  bool _typeChosen = false;
   void setSelectedIncome(bool income) {
     setState(() {
+      _typeChosen = true;
       selectedIncome = income;
     });
     determineBottomButton();
@@ -365,7 +367,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
             if (!mounted) return;
             setState(() {
               mainCategoryPkForSubcategoryWhenCreating = category.categoryPk;
-              selectedIncome = category.income;
+              if (!_typeChosen) selectedIncome = category.income;
             });
             determineBottomButton();
           },
@@ -426,9 +428,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
         widget.category?.mainCategoryPk ??
         mainCategoryPkForSubcategoryWhenCreating;
     final canChooseHierarchy = canSelectIfSubCategoryOrMainCategory();
-    final settingType = !reserved &&
-        !isSubCategory &&
-        (!canChooseHierarchy || isMainCategoryWhenCreating);
+    final settingType = !reserved;
     final fullStyle = playAccess.plan.fullStyle;
     final palette = fullStyle
         ? const [
@@ -509,7 +509,7 @@ class _AddCategoryPageState extends State<AddCategoryPage> {
                         context, income ? 'incomeAmount' : 'expenseAmount'),
                     size: 16,
                   ),
-                  label: Text((income ? 'income' : 'expense').tr(), textAlign: TextAlign.center),
+                  label: Text(income ? _copy(context,'Renda','Income') : _copy(context,'Gasto','Expense'), textAlign: TextAlign.center),
                   selected: selectedIncome == income,
                   onSelected: (_) => setSelectedIncome(income),
                 ),

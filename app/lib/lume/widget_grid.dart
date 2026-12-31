@@ -13,6 +13,8 @@ const widgetGrids = <PanelKind, List<String>>{
   PanelKind.Review: ['2x1', '4x1', '4x2'],
   PanelKind.Quick: ['1x1', '2x1', '4x1'],
   PanelKind.Flow: ['3x2', '4x2', '4x3'],
+  PanelKind.WeekChart: ['3x2', '4x2', '4x3'],
+  PanelKind.MonthChart: ['3x2', '4x2', '4x3'],
 };
 
 String gridLabel(String grid) => grid.replaceFirst('x', '×');

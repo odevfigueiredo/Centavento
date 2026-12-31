@@ -199,6 +199,15 @@ void main() {
         (await data.account(PanelKind.Today, '0'))['value'], contains('15,53'));
     expect(
         (await data.account(PanelKind.Flow, '0'))['value'], contains('924,47'));
+    final week = await data.account(PanelKind.WeekChart, '0');
+    expect(week['value'], contains('75,53'));
+    expect(week['bars'], [0, 0, 0, 0, 0, 100, 26]);
+    expect(week['labels'], ['09', '10', '11', '12', '13', '14', '15']);
+    expect((week['incoming'] as Map)['bars'], everyElement(0));
+    final months = await data.account(PanelKind.MonthChart, '0');
+    expect(months['bars'], [0, 0, 0, 0, 0, 100]);
+    expect((months['incoming'] as Map)['value'], contains('1.000,00'));
+    expect(months['until'], '2026-12-16');
     expect(
         (await data.account(PanelKind.Balance, 'missing'))['missing'], isTrue);
   });

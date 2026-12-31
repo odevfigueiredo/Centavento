@@ -156,6 +156,37 @@ void main() {
     expect(c.options.mode, SmartMode.assisted);
   });
 
+  test('subcategoria tem tipo próprio e não altera o histórico', () async {
+    await db.into(db.categories).insert(CategoriesCompanion.insert(
+        categoryPk: const Value('ride'),
+        name: 'Viagem',
+        mainCategoryPk: const Value('Transporte'),
+        order: 1));
+    await (db.update(db.categories)
+          ..where((row) => row.categoryPk.equals('Transporte')))
+        .write(const CategoriesCompanion(income: Value(true)));
+    native.add('expense', purchase);
+    await c.refresh();
+    expect(c.categories['ride'], 'Viagem');
+    expect(c.incomeCategories, contains('Transporte'));
+    expect(c.incomeCategories, isNot(contains('ride')));
+    await c.confirm('expense', categoryId: 'ride');
+    expect(c.error, isNull);
+    final recorded = (await rows()).single;
+    expect(recorded.categoryFk, 'Transporte');
+    expect(recorded.subCategoryFk, 'ride');
+    expect(recorded.income, isFalse);
+    expect(recorded.amount, -89.90);
+    await (db.update(db.categories)
+          ..where((row) => row.categoryPk.equals('ride')))
+        .write(const CategoriesCompanion(income: Value(true)));
+    native.add('other', r'Compra aprovada no débito de R$ 12,00 em Uber');
+    await c.refresh();
+    await c.confirm('other', categoryId: 'ride');
+    expect(c.error, isNotNull);
+    expect((await rows()).single, recorded);
+  });
+
   test('fila offline, processo fechado, permissão revogada e reconexão',
       () async {
     native.add('one', purchase);

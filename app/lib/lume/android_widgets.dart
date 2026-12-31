@@ -371,6 +371,17 @@ class _AndroidPanelsState extends State<AndroidPanels>
             initialPeriod: p.kind == PanelKind.Next
                 ? ScheduledPeriod.monthly
                 : ScheduledPeriod.total));
+      case PanelKind.WeekChart:
+      case PanelKind.MonthChart:
+        final day=data.now;
+        open(TransactionsSearchPage(initialFilters:SearchFilters(
+          walletPks:[wallet!.walletPk],
+          dateTimeRange:DateTimeRange(
+            start:chartBoundary(p.kind,day,0),
+            end:p.kind==PanelKind.WeekChart?DateUtils.dateOnly(day):DateTime(day.year,day.month+1,0)),
+          settledOnly:true,
+          expenseIncome:[action['chartIncome']==true?ExpenseIncome.income:ExpenseIncome.expense],
+        )));
       case PanelKind.Flow:
       case PanelKind.Today:
         final today = p.kind == PanelKind.Today;

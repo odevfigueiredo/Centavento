@@ -28,6 +28,35 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "pt-rBR-mdpi")
 class WidgetHostTest {
+    @Test fun chartSwitchesDirectionAndHidesWhenLocked() {
+        val context = RuntimeEnvironment.getApplication()
+        val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val data = JSONObject("""{"value":"45,00","bars":[40,100],"labels":["01","02"],"incoming":{"value":"80,00","bars":[100,10],"labels":["01","02"]}}""")
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,218)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,144)
+        }
+        for (kind in listOf(Panel.WeekChart, Panel.MonthChart)) {
+            val config = JSONObject().put("show",true)
+            val actions = mutableListOf<String>()
+            fun render(visible: Boolean) = PanelView(context,kind,JSONObject(),config,data,visible,true) {
+                actions.add(it)
+                tap
+            }.layout(options).apply(context,FrameLayout(context))
+            val expense = render(true)
+            assertEquals(View.VISIBLE, expense.findViewById<View>(R.id.cv_chart).visibility)
+            assertTrue("chart" in actions)
+            assertEquals("45,00", expense.findViewById<TextView>(R.id.cv_value).text.toString())
+            config.put("chartIncome",true)
+            assertEquals("80,00",render(true).findViewById<TextView>(R.id.cv_value).text.toString())
+            actions.clear()
+            val locked = render(false)
+            assertEquals(View.GONE,locked.findViewById<View>(R.id.cv_chart).visibility)
+            assertFalse("chart" in actions)
+            assertNull(locked.findViewById<ImageView>(R.id.cv_chart).drawable)
+        }
+    }
+
     @Test fun renderAllAndLock() {
         val context = RuntimeEnvironment.getApplication()
         val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -58,7 +87,7 @@ class WidgetHostTest {
         val context = RuntimeEnvironment.getApplication()
         val tap=PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val registered=widgetSizes.values.flatMap { it.values }.toSet()
-        assertEquals(33,registered.size)
+        assertEquals(39,registered.size)
         for ((panel,sizes) in widgetSizes) for ((grid,receiver) in sizes) {
             val (cols,rows)=grid.split("x").map { it.toInt() }
             val w=cols*78-16

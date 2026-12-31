@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 part 'purchase_impact.dart';
+part 'installment_overview.dart';
 
 const _prefix = 'centavento-parcela-';
 const minInstallmentCount = 2;
@@ -55,7 +56,8 @@ class InstallmentPlans {
 
   Stream<List<Transaction>> watch() {
     return (db.select(db.transactions)
-          ..where((txn) => txn.transactionPk.like(_prefix + '%'))
+          ..where((txn) => txn.transactionPk.like(_prefix + '%') |
+              (txn.name.like('%/% %') & txn.income.equals(false)))
           ..orderBy([(txn) => drift.OrderingTerm.asc(txn.dateCreated)]))
         .watch();
   }
@@ -487,7 +489,9 @@ class InstallmentsPage extends StatefulWidget {
 
 class _InstallmentsPageState extends State<InstallmentsPage> {
   late final _plans = InstallmentPlans(database);
-  late final _stream = _plans.watch();
+  late final _stream = _plans.watch().map(_groupPurchases);
+  late final _wallets = database.watchAllWalletsIndexed();
+  bool _paid = false;
 
   Future<void> _editPlan({
     InstallmentSeries? series,
@@ -513,102 +517,28 @@ class _InstallmentsPageState extends State<InstallmentsPage> {
           icon: const Icon(Icons.add_rounded),
           label: const Text('Novo parcelamento'),
         ),
-        body: StreamBuilder<List<Transaction>>(
-          stream: _stream,
-          builder: (context, snapshot) {
-            final groups = <String, List<Transaction>>{};
-            for (final row in snapshot.data ?? <Transaction>[]) {
-              if (_ordinal(row.transactionPk) == null) continue;
-              groups.putIfAbsent(_series(row.transactionPk), () => []).add(row);
-            }
-            if (snapshot.hasError) {
-              return const Center(
-                  child: Text('Não foi possível abrir os parcelamentos.'));
-            }
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (groups.isEmpty) {
-              return const Center(
-                  child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                    'Crie uma série para organizar a mesma compra em vários meses.',
-                    textAlign: TextAlign.center),
-              ));
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
-              itemCount: groups.length,
-              itemBuilder: (context, index) {
-                final group = groups.entries.elementAt(index);
-                final rows = _ordered(group.value);
-                final pending = rows.where((item) => !item.paid).toList();
-                final representative =
-                    pending.isEmpty ? rows.last : pending.first;
-                final title =
-                    representative.name.replaceFirst(_installmentLabel, '');
-                return Card(
-                  child: ExpansionTile(
-                    title: Text(title),
-                    subtitle: Text(pending.length.toString() +
-                        ' pendentes · ' +
-                        rows.length.toString() +
-                        ' lançamentos'),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 12, vertical: 4),
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            FilledButton.tonalIcon(
-                              onPressed: () => _editPlan(
-                                series: InstallmentSeries._(
-                                    rows.first.transactionPk,
-                                    rows,
-                                    _seriesCount(rows),
-                                    false),
-                              ),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Editar toda a série', textAlign: TextAlign.center),
-                            ),
-                            if (pending.isNotEmpty &&
-                                pending.length != rows.length)
-                              TextButton(
-                                onPressed: () => _editPlan(
-                                  series: InstallmentSeries._(
-                                      rows.first.transactionPk,
-                                      rows,
-                                      _seriesCount(rows),
-                                      false),
-                                  includePaid: false,
-                                ),
-                                child: const Text('Só as pendentes', textAlign: TextAlign.center),
-                              ),
-                          ],
-                        ),
-                      ),
-                      for (final item in rows)
-                        ListTile(
-                          title: Text(item.name),
-                          subtitle: Text(
-                              DateFormat('dd/MM/yyyy').format(_dueDate(item)) +
-                                  (item.paid ? ' · Pago' : ' · Por vir')),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => _editPlan(
-                            series: InstallmentSeries._(item.transactionPk,
-                                rows, _seriesCount(rows), false),
-                          ),
-                        ),
-                    ],
-                  ),
+        body: SafeArea(
+          child: StreamBuilder<AllWallets>(
+            stream: _wallets,
+            builder: (context, wallets) => StreamBuilder<List<InstallmentSeries>>(
+              stream: _stream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError || wallets.hasError) {
+                  return const Center(child: Text('Não foi possível abrir os parcelamentos.'));
+                }
+                if (!snapshot.hasData || !wallets.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return _PurchaseList(
+                  plans: snapshot.data!,
+                  wallets: wallets.data!.indexedByPk,
+                  paid: _paid,
+                  onChange: (paid) => setState(() => _paid = paid),
+                  onEdit: (series, all) => _editPlan(series: series, includePaid: all),
                 );
               },
-            );
-          },
+            ),
+          ),
         ),
       );
 }

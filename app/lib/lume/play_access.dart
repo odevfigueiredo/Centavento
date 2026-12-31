@@ -45,8 +45,10 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       this.endpoint = const String.fromEnvironment('PLAY_VERIFIER_URL'),
       this.billing = billingEnabled,
       this.channel = const MethodChannel('centavento/play'),
+      DateTime Function()? clock,
       http.Client? client})
-      : _http = client ?? http.Client(),
+      : _clock = clock ?? DateTime.now,
+        _http = client ?? http.Client(),
         _plan = edition ? Plan.free : Plan.plus;
   final bool edition, billing;
   final String endpoint;
@@ -60,13 +62,17 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
   static const _offlineLimit = 7 * 24 * 60 * 60;
   int _grantUntil = 0, _checkedAt = 0;
   bool _testGrant = false;
-  int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final DateTime Function() _clock;
+  int get _now => _clock().millisecondsSinceEpoch ~/ 1000;
+  int _renewedUntil = 0;
+  bool _renewing = false;
+  bool get showProgress => busy && !(_renewing && _hasGrant);
   bool get _hasGrant =>
       _grantUntil > _now && _checkedAt > 0 && _checkedAt <= _now;
   bool get resolvingPlan => connected && busy && _checkedAt == 0;
   void _clearGrant() {
     _expiry?.cancel();
-    _grantUntil = _checkedAt = 0;
+    _grantUntil = _checkedAt = _renewedUntil = 0;
     _testGrant = subscribed = false;
     _plan = Plan.free;
   }
@@ -75,14 +81,14 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     _expiry?.cancel();
     if (!_hasGrant) return;
     final deadline = DateTime.fromMillisecondsSinceEpoch(_grantUntil * 1000);
-    _expiry = Timer(deadline.difference(DateTime.now()), () {
+    _expiry = Timer(deadline.difference(_clock()), () {
       if (_hasGrant) return _watchGrant();
       _clearGrant();
       verified = false;
-      notifyListeners();
       message = 'Conecte-se para renovar a verificação do Plus.';
+      notifyListeners();
       unawaited(_storeSession());
-      unawaited(refresh());
+      if (!busy) unawaited(refresh());
     });
   }
 
@@ -445,7 +451,8 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     email = user['email'];
     _account = user['account'];
     driveGranted = user['drive'] == true;
-    _clearGrant();
+    // Drive authorization refreshes the same account's session.
+    if (!_hasGrant) _clearGrant();
     verified = false;
     prices = {};
     pending = _waiting = false;
@@ -509,6 +516,10 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(_storeSession());
       notifyListeners();
     }
+    if (!busy && _hasGrant && _renewSoon) {
+      unawaited(_renew());
+      return;
+    }
     if (busy ||
         (!checkingPurchase &&
             (_hasGrant ||
@@ -541,7 +552,7 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
         playAvailable = false;
       }
     }
-    if (!playAvailable && _testGrant && _hasGrant) {
+    if ((!playAvailable || rows.isEmpty) && _testGrant && _hasGrant) {
       // Sandbox verification requires a device receipt. An empty request
       // during a store outage would discard a still valid test grant.
       throw StateError('Loja indisponível.');
@@ -731,11 +742,33 @@ class PlayAccess extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Always keep the hard expiry timer. A test receipt can last just
+  // five minutes. Renew before expiry, at most once per server deadline.
+  int get _lead => min(60, (_grantUntil - _checkedAt) ~/ 4);
+  bool get _renewSoon =>
+      !demo && _renewedUntil != _grantUntil && _grantUntil - _now <= _lead;
+
+  Future<void> _renew() async {
+    if (!_hasGrant || busy || demo || _renewedUntil == _grantUntil) return;
+    _renewedUntil = _grantUntil;
+    _renewing = true;
+    try {
+      await refresh();
+    } finally {
+      _renewing = false;
+    }
+  }
+
   void _scheduleCheck() {
     _refresh?.cancel();
-    // The grant deadline already triggers a refresh after seven days,
-    // or sooner if the paid period or test receipt ends first.
-    if (_hasGrant) return;
+    if (_hasGrant) {
+      if (!demo && _renewedUntil != _grantUntil && _lead > 0) {
+        final at =
+            DateTime.fromMillisecondsSinceEpoch((_grantUntil - _lead) * 1000);
+        _refresh = Timer(at.difference(_clock()), _renew);
+      }
+      return;
+    }
     _refresh =
         Timer(Duration(minutes: pending || !verified ? 5 : 360), refresh);
   }

@@ -1,6 +1,6 @@
 # Centavento em telas grandes
 
-[Voltar à página do projeto](../README.md) · Android 1.0 (28) · Figueiredo Motion
+[Voltar à página do projeto](../README.md) · Android 1.0 (29) · Figueiredo Motion
 
 As imagens usam registros fictícios. O mesmo mês aparece em dois tamanhos de tela, com os temas claro e escuro do aplicativo.
 
@@ -22,19 +22,19 @@ O extrato agrupa os lançamentos por dia. Cada linha mostra o nome, a categoria 
 
 ## Widgets do Android
 
-No Centavento, abra **Configurações → Utilitários → Widgets do Android**. Toque nos tamanhos para comparar as prévias com dados fictícios. Confirme a inclusão no Android e toque no widget para configurar os dados. Se o aparelho pedir a inclusão manual, mantenha pressionada uma área livre da tela inicial e abra **Widgets → Centavento**.
+No Centavento, abra **Mais → Widgets do Android**. Toque nos tamanhos para comparar as prévias com dados fictícios. Confirme a inclusão no Android e toque no widget para configurar os dados. Se o aparelho pedir a inclusão manual, mantenha pressionada uma área livre da tela inicial e abra **Widgets → Centavento**.
 
 O Grátis mostra o Saldo da conta principal em 4×2, com estilo fixo. Os dados ficam ocultos até você escolher **Exibir dados na tela inicial**. O bloqueio do app mantém os valores ocultos.
 
-O Plus inclui 11 widgets com três opções de tamanho inicial para cada um. A grade final depende do aparelho. Escolha um dos seis fundos, inclusive transparente, e use uma paleta, a cor do app ou cores próprias. É possível ocultar bordas e ícones e ajustar a posição, a visibilidade e o tamanho de cada texto de 80% a 130%.
+O Plus inclui 13 widgets com três opções de tamanho inicial para cada um. A grade final depende do aparelho. Escolha um dos seis fundos, inclusive transparente, e use uma paleta, a cor do app ou cores próprias. É possível ocultar bordas e ícones e ajustar a posição, a visibilidade e o tamanho de cada texto de 80% a 130%.
 
-Um toque abre o atalho. Para personalizar um widget do Plus, dê dois toques ou mantenha pressionado e escolha **Editar** quando o Android oferecer essa ação. Você também pode entrar em **Configurações → Utilitários → Widgets do Android** e selecionar o widget instalado.
+Nos gráficos de 7 dias e 6 meses, toque nas barras para alternar entre gastos e renda. Toque no valor para abrir o extrato filtrado. Nos demais widgets, um toque abre o atalho. Para personalizar um widget do Plus, dê dois toques ou mantenha pressionado e escolha **Editar** quando o Android oferecer essa ação. Você também pode entrar em **Mais → Widgets do Android** e selecionar o widget instalado.
 
 | Widget | Tamanhos iniciais |
 |---|---|
 | Saldo | 2×1, 4×2, 4×3 |
 | Metas, Orçamento, Por vir, Por vir do próximo mês | 2×2, 4×2, 4×3 |
-| Vencimentos e Fluxo do mês | 3×2, 4×2, 4×3 |
+| Vencimentos, Fluxo do mês, Gráfico de 7 dias e Gráfico de 6 meses | 3×2, 4×2, 4×3 |
 | Atrasados | 2×1, 3×2, 4×3 |
 | Gastos de hoje | 2×1, 2×2, 4×2 |
 | Smart Sync | 2×1, 4×1, 4×2 |
@@ -50,6 +50,6 @@ Para a capa, renderizamos o painel em 1360 × 850 e a tela de aparência em 390 
 
 ## Plano de evolução
 
-Na versão 1.0 (28), os testes automatizados cobrem a recuperação do Plus, a expiração do acesso e os atalhos dos widgets. Ainda é importante conferir os gestos em diferentes telas iniciais do Android. A compatibilidade das bibliotecas de cobrança com a GPLv3 continua sem confirmação.
+Na versão 1.0 (29), os testes automatizados cobrem a recuperação do Plus, a expiração do acesso e os atalhos dos widgets. Ainda é importante conferir os gestos em diferentes telas iniciais do Android. A compatibilidade das bibliotecas de cobrança com a GPLv3 continua sem confirmação.
 
 [Privacidade](https://odevfigueiredo.github.io/Centavento-Play/privacidade.html) · [Exclusão de conta e dados](https://odevfigueiredo.github.io/Centavento-Play/exclusao.html) · [Suporte](mailto:figueiredomotion@gmail.com) · [Versões e código-fonte](https://odevfigueiredo.github.io/Centavento-Play/fontes.html)

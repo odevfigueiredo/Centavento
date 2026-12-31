@@ -493,6 +493,9 @@ class _ConfigurePanelState extends State<_ConfigurePanel> {
                         onChanged: (v) =>
                             setState(() => quick = v ?? 'expense')),
                   ] else ...[
+                    if (kind.chart)
+                      Text(t('Toque nas barras para alternar entre gastos e renda. Toque no valor para abrir o extrato do período.',
+                          'Tap the bars to switch between expenses and income. Tap the total to see transactions for this period.')),
                     if (kind == PanelKind.Upcoming)
                       Text(t('Lançamentos pendentes a partir de hoje.',
                           'Pending entries from today onward.')),

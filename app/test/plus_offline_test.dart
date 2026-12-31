@@ -15,7 +15,8 @@ void main() {
   String? saved;
   int checks = 0, status = 200, owned = 0;
   bool paid = true, sandbox = false;
-  int now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  DateTime Function() clock = DateTime.now;
+  int now() => clock().millisecondsSinceEpoch ~/ 1000;
   Map<String, dynamic> snapshot() => jsonDecode(saved!);
   PlayAccess app() {
     final store = PlayAccess(
@@ -23,6 +24,7 @@ void main() {
         billing: true,
         endpoint: 'https://shop.invalid/verify',
         channel: billing,
+        clock: clock,
         client: MockClient((req) async {
           if (req.url.path == '/session')
             return http.Response(
@@ -63,6 +65,7 @@ void main() {
   }
 
   setUp(() {
+    clock = DateTime.now;
     saved = null;
     paid = true;
     sandbox = false;
@@ -132,6 +135,49 @@ void main() {
     await s.refresh();
     expect(s.plan, Plan.free);
     expect(snapshot().containsKey('grant'), false);
+  });
+  testWidgets('renova o recibo sem exibir Grátis nem piscar o tema',
+      (tester) async {
+    clock = tester.binding.clock.now;
+    sandbox = true;
+    await login();
+    final s = app();
+    await s.start();
+    final deadline = s.widgetPlusUntil;
+    final plans = <Plan>[];
+    final progress = <bool>[];
+    s.addListener(() {
+      plans.add(s.plan);
+      progress.add(s.showProgress);
+    });
+    await tester.pump(const Duration(seconds: 241));
+    await tester.pump();
+    expect(checks, 2);
+    expect(s.widgetPlusUntil, greaterThan(deadline));
+    await tester.pump(const Duration(seconds: 61));
+    expect(plans, isNotEmpty);
+    expect(plans, everyElement(Plan.plus));
+    expect(progress, everyElement(isFalse));
+    expect(s.plan, Plan.plus);
+    s.dispose();
+  });
+  testWidgets('falha na renovação respeita o prazo original', (tester) async {
+    clock = tester.binding.clock.now;
+    sandbox = true;
+    await login();
+    final s = app();
+    await s.start();
+    final deadline = s.widgetPlusUntil;
+    status = 503;
+    await tester.pump(const Duration(seconds: 241));
+    await tester.pump();
+    expect(s.plan, Plan.plus);
+    expect(s.widgetPlusUntil, deadline);
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump();
+    expect(s.plan, Plan.free);
+    expect(s.widgetPlusUntil, 0);
+    s.dispose();
   });
   test('test receipt is bounded by five minutes and cleared on logout',
       () async {

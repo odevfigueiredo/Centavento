@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/lume/first_run.dart';
+import 'package:budget/lume/play_access.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/settingsPage.dart';
@@ -8,7 +10,9 @@ import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
+import 'package:budget/struct/languageMap.dart' show loadLanguageNamesJSON;
 import 'package:budget/struct/settings.dart';
+import 'package:budget/widgets/bottomNavBar.dart';
 import 'package:budget/widgets/destinationDirectory.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/lume/studio.dart' show MigrationPage;
@@ -34,12 +38,17 @@ void main() {
       await rootBundle.loadString('assets/translations/generated/pt.json'),
     ) as Map<String, dynamic>;
     await loadCurrencyJSON();
+    await loadLanguageNamesJSON();
     for (final (family, files) in const [
       (
         'DMSans',
         ['assets/fonts/DMSans-Regular.ttf', 'assets/fonts/DMSans-Bold.ttf']
       ),
-      ('Inter', ['assets/fonts/Inter-Regular.ttf']),
+      (
+        'Inter',
+        ['assets/fonts/Inter-Regular.ttf', 'assets/fonts/Inter-Bold.ttf']
+      ),
+      ('InstrumentSerif', ['assets/fonts/InstrumentSerif-Regular.ttf']),
       ('MaterialIcons', ['fonts/MaterialIcons-Regular.otf']),
     ]) {
       final loader = FontLoader(family);
@@ -205,7 +214,7 @@ void main() {
       await tester.enterText(search, ' CATEGORIAS ');
       await tester.pumpAndSettle();
       expect(find.text('Categorias'), findsOneWidget);
-      expect(find.text('Criar outros itens'), findsNothing);
+      expect(find.text('Novo item'), findsNothing);
       await tester.enterText(search, 'classificacao');
       await tester.pumpAndSettle();
       expect(find.text('Categorias'), findsOneWidget);
@@ -215,6 +224,107 @@ void main() {
       scroll.dispose();
     }
   });
+  for (final (size, scale) in [
+    (const Size(390, 844), 1.0),
+    (const Size(320, 680), 1.8),
+  ]) {
+    testWidgets('More menu and settings search on $size', (tester) async {
+      database = FinanceDatabase(NativeDatabase.memory());
+      planning.resize(tester, size);
+      final boundary = GlobalKey();
+      try {
+        final wallets = (await tester.runAsync(_seedWallet))!;
+        await tester.pumpWidget(planning.Harness(
+          boundary: boundary,
+          wallets: wallets,
+          textScale: scale,
+          page: Scaffold(
+            body: const MoreActionsPage(),
+            bottomNavigationBar: BottomNavBar(
+              currentNavigationStackedIndex: 3,
+              onChanged: (_) {},
+            ),
+          ),
+        ));
+        await planning.waitVisible(tester, find.byType(TextField));
+        await tester.pumpAndSettle();
+        for (final label in ['Contas', 'Categorias', 'Agendado', 'Metas']) {
+          expect(find.text(label), findsOneWidget);
+        }
+        expect(find.text('Widgets do Android'), findsOneWidget);
+        final menu = tester.element(find.byType(MoreActionsPage));
+        final icons = tester.widgetList<Image>(find.byType(Image)).toList();
+        await tester.runAsync(() => Future.wait([
+              for (final icon in icons) precacheImage(icon.image, menu),
+            ]));
+        await tester.pumpAndSettle();
+        await planning.capture(tester, boundary, 'menu-${size.width.toInt()}');
+        await tester.enterText(find.byType(TextField), 'rever tour');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Rever tour'));
+        await tester.pumpAndSettle();
+        expect(find.byType(FirstRunTour), findsOneWidget);
+        expect(find.text('Restaurar um backup'), findsNothing);
+        await tester.tap(find.text('Pular tour'));
+        await tester.pumpAndSettle();
+        expect(find.byType(FirstRunTour), findsNothing);
+        expect((await tester.runAsync(database.getAllWallets))!.length, 1);
+        await tester.tap(find.byTooltip('Limpar busca'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Configurações'));
+        await planning.waitVisible(tester, find.byType(SettingsPageFramework));
+        await tester.pumpAndSettle();
+        await planning.capture(
+            tester, boundary, 'ajustes-${size.width.toInt()}');
+        await tester.enterText(find.byType(TextField), 'sincronizacao');
+        await tester.pumpAndSettle();
+        expect(find.text('Backup e sincronização'), findsOneWidget);
+        expect(find.text('Apagar dados do dispositivo'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'xyzxyz');
+        await tester.pumpAndSettle();
+        expect(find.text('Nenhuma configuração encontrada'), findsOneWidget);
+        await tester.tap(find.byTooltip('Limpar busca'));
+        await tester.pumpAndSettle();
+        expect(find.text('Aparência'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await _closeFixture(tester);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
+  testWidgets('First launch shows the offer only after the backup step',
+      (tester) async {
+    planning.resize(tester, const Size(390, 844));
+    final boundary = GlobalKey();
+    final currencies = <String>[];
+    await tester.pumpWidget(planning.Harness(
+        boundary: boundary,
+        wallets: const [],
+        textScale: 1,
+        page: FirstRunTour(
+            onFinish: currencies.add, onRestore: () {}, busy: false)));
+    await planning.waitVisible(tester, find.text('Começar'));
+    for (final label in [
+      'Começar',
+      'Próximo',
+      'Próximo',
+      'Próximo',
+      'Continuar'
+    ]) {
+      expect(find.text('Ver planos'), findsNothing);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await planning.capture(tester, boundary, 'tour-plus');
+    expect(find.text('Continuar grátis').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Continuar grátis'));
+    await tester.pumpAndSettle();
+    expect(currencies, ['brl']);
+  },
+      skip: !isPlayEdition,
+      variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('settings exposes the unified data controls', (tester) async {
     database = FinanceDatabase(NativeDatabase.memory());
     planning.resize(tester, const Size(420, 860));

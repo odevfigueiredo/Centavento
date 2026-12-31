@@ -7,6 +7,8 @@
     <string name="cv_budget_demo" formatted="false">65%  ·  $350</string>
     <string name="cv_due">Bills due</string>
     <string name="cv_due_demo" formatted="false">Energy  ·  Dec 12</string>
+    <string name="cv_week_chart">Chart · 7 days</string>
+    <string name="cv_month_chart">Chart · 6 months</string>
     <string name="cv_flow">Monthly flow</string>
     <string name="cv_flow_demo" formatted="false">+ $1,650.00</string>
     <string name="cv_review">Smart Sync</string>

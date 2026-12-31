@@ -18,6 +18,8 @@
         </LinearLayout>
         <TextView android:id="@+id/cv_value" android:includeFontPadding="false" android:ellipsize="end" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:maxLines="1" android:textStyle="bold" />
+        <ImageView android:id="@+id/cv_chart" android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:scaleType="fitXY" android:visibility="gone" />
         <ImageView android:id="@+id/cv_bar" android:layout_width="match_parent" android:layout_height="8dp"
             android:layout_marginVertical="5dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
         <TextView android:id="@+id/cv_note" android:layout_width="match_parent" android:layout_height="wrap_content"

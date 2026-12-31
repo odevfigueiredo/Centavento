@@ -7,6 +7,8 @@
     <string name="cv_budget_demo" formatted="false">65%  ·  R$ 350</string>
     <string name="cv_due">Vencimentos</string>
     <string name="cv_due_demo" formatted="false">Energia  ·  12 dez</string>
+    <string name="cv_week_chart">Gráfico · 7 dias</string>
+    <string name="cv_month_chart">Gráfico · 6 meses</string>
     <string name="cv_flow">Fluxo do mês</string>
     <string name="cv_flow_demo" formatted="false">+ R$ 1.650,00</string>
     <string name="cv_review">Smart Sync</string>

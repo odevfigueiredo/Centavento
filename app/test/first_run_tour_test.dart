@@ -1,6 +1,7 @@
 import 'package:budget/lume/first_run.dart';
 import 'package:budget/lume/play_access.dart';
 import 'package:budget/lume/tour_installation.dart';
+import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -87,8 +88,85 @@ void main() {
         await tapLabel('Próximo');
       }
       expect(find.text('Google Drive'), findsOneWidget);
-      await tapLabel('Abrir Centavento');
+      if (isPlayEdition) {
+        await tapLabel('Continuar');
+        expect(find.byType(PlusCover), findsOneWidget);
+        expect(find.text('Não mostrar novamente'), findsOneWidget);
+        await tapLabel('Continuar grátis');
+      } else {
+        expect(find.byType(PlusCover), findsNothing);
+        await tapLabel('Abrir Centavento');
+      }
       expect(choices, hasLength(2));
     });
   }
+
+  testWidgets('Plus is optional, and hiding it survives reopening the tour',
+      (tester) async {
+    final choices = <String>[];
+    Future<void> tap(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> showTour() async {
+      await tester.pumpWidget(MaterialApp(
+        home: FirstRunTour(
+          key: UniqueKey(),
+          onRestore: () {},
+          onFinish: choices.add,
+          busy: false,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Ver planos'), findsNothing);
+      await tap('Começar');
+      for (int i = 0; i < 3; i++) {
+        await tap('Próximo');
+      }
+    }
+
+    await showTour();
+    await tap('Continuar');
+    await tap('Ver planos');
+    expect(find.byType(PremiumPage), findsOneWidget);
+    expect(choices, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap('Não mostrar novamente');
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    await tap('Não mostrar novamente');
+    await tap('Continuar grátis');
+    expect(choices, ['brl']);
+
+    await showTour();
+    await tap('Continuar');
+    await tap('Não mostrar novamente');
+    await tap('Continuar grátis');
+    await sharedPreferences.reload();
+    await showTour();
+    expect(find.text('Continuar'), findsNothing);
+    await tap('Abrir Centavento');
+    expect(choices, ['brl', 'brl', 'brl']);
+  }, skip: !isPlayEdition);
+
+  testWidgets('Replaying as a Plus member skips the promotion', (tester) async {
+    playAccess.simulate(Plan.plus);
+    addTearDown(() => playAccess.simulate(Plan.free));
+    var finished = false;
+    await tester.pumpWidget(MaterialApp(
+      home: FirstRunTour(busy: false, onFinish: (_) => finished = true),
+    ));
+    for (final label in ['Começar', 'Próximo', 'Próximo', 'Próximo']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('5 de 5'), findsOneWidget);
+    expect(find.text('Ver planos'), findsNothing);
+    await tester.tap(find.text('Concluir'));
+    expect(finished, isTrue);
+  }, skip: !isPlanPreview);
 }

@@ -23,6 +23,8 @@ enum class Panel(val provider: Class<out AppWidgetProvider>, val title: Int, val
     Budget(BudgetWidget::class.java, R.string.cv_budget, R.drawable.cv_budget),
     Due(DueWidget::class.java, R.string.cv_due, R.drawable.cv_due),
     Flow(FlowWidget::class.java, R.string.cv_flow, R.drawable.cv_flow),
+    WeekChart(WeekChartWidget::class.java, R.string.cv_week_chart, R.drawable.cv_flow),
+    MonthChart(MonthChartWidget::class.java, R.string.cv_month_chart, R.drawable.cv_flow),
     Review(ReviewWidget::class.java, R.string.cv_review, R.drawable.cv_review),
     Next(NextWidget::class.java, R.string.cv_next, R.drawable.cv_next),
     Late(LateWidget::class.java, R.string.cv_late, R.drawable.cv_late),
@@ -48,6 +50,7 @@ class TodayWidget : CentaventoWidget(Panel.Today)
 
 internal const val OPEN = "br.com.jonatha.lume.WIDGET"
 private const val HIDE = "br.com.jonatha.lume.HIDE"
+private const val CHART = "br.com.jonatha.lume.TOGGLE_CHART"
 internal const val KEY = "widgetId"
 internal const val TAP = "tap"
 private val taps = listOf("open", "settings", "expense", "income", "transfer", "row0", "row1", "row2")
@@ -124,9 +127,21 @@ abstract class CentaventoWidget(private val panel: Panel) : AppWidgetProvider() 
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != HIDE) return super.onReceive(context, intent)
+        if (intent.action != HIDE && intent.action != CHART) return super.onReceive(context, intent)
         val id = intent.getIntExtra(KEY, -1)
         if (id !in panel.ids(context)) return
+        if (intent.action == CHART) {
+            if (panel != Panel.WeekChart && panel != Panel.MonthChart) return
+            val prefs = context.store()
+            val config = context.read("config$id")
+            if (context.plus() && config.optBoolean("show") && !prefs.getBoolean("locked", true) &&
+                currentSnapshot(context.read("data$id")).has("incoming")) {
+                config.put("chartIncome", !config.optBoolean("chartIncome"))
+                prefs.edit().putString("config$id", config.toString()).apply()
+            }
+            update(context, panel, id)
+            return
+        }
         val config = context.read("config$id").put("show", false)
         context.store().edit().putString("config$id", config.toString()).remove("data$id").apply()
         update(context, panel, id)
@@ -147,9 +162,9 @@ private fun update(context: Context, panel: Panel, id: Int) {
     val data = if (visible || (paid && panel == Panel.Quick)) context.read("data$id") else JSONObject()
     val card = PanelView(context, panel, context.read("theme"), config, data, visible, allowed) { tap ->
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        if (tap == "hide") {
+        if (tap == "hide" || tap == "chart") {
             val receiver = manager.getAppWidgetInfo(id)?.provider ?: ComponentName(context, panel.provider)
-            val hide = Intent(HIDE).setComponent(receiver).putExtra(KEY, id)
+            val hide = Intent(if (tap == "chart") CHART else HIDE).setComponent(receiver).putExtra(KEY, id)
             PendingIntent.getBroadcast(context, id, hide, flags)
         } else {
             // Only an explicit, private tap target needs the launcher's source
@@ -218,7 +233,8 @@ class WidgetBridge(private val context: Context, messenger: BinaryMessenger) {
 
     init {
         running = this
-        if (!prefs.contains("plusUntil")) context.syncProviders()
+        // An app update may add new receivers to an existing Plus session.
+        context.syncProviders()
         channel.setMethodCallHandler { call, result ->
             val id = call.argument<Int>("id") ?: -1
             try {
@@ -234,7 +250,8 @@ class WidgetBridge(private val context: Context, messenger: BinaryMessenger) {
                             val current = currentSnapshot(context.read("data$widgetId"))
                             val rowIndex = tap.removePrefix("row").toIntOrNull() ?: -1
                             val item = current.optJSONArray("rows")?.optJSONObject(rowIndex)?.optString("key") ?: ""
-                            result.success(selection(widgetId, kind) + mapOf("tap" to tap, "item" to item))
+                            result.success(selection(widgetId, kind) + mapOf("tap" to tap, "item" to item,
+                                "chartIncome" to context.read("config$widgetId").optBoolean("chartIncome")))
                         }
                     }
                     "pin" -> {

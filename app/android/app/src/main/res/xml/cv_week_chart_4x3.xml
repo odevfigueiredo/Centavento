@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="175dp"
+    android:minResizeWidth="180dp" android:minResizeHeight="110dp"
+    android:targetCellWidth="4" android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:initialLayout="@layout/cv_sample_week_chart"
+    android:previewLayout="@layout/cv_sample_week_chart"
+    android:previewImage="@drawable/cv_sample_week_chart"
+    android:updatePeriodMillis="3600000"
+    android:widgetCategory="home_screen" />

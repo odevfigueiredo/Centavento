@@ -7,7 +7,7 @@
 <p align="center">Manage your finances offline on Android, Windows and Linux.</p>
 
 <p align="center">
-  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-28">Release 1.0 (28)</a> ·
+  <a href="https://github.com/odevfigueiredo/Centavento/tree/play-1.0-29">Release 1.0 (29)</a> ·
   <a href="docs/FONTE_ANDROID.md">Technical guide</a> ·
   <a href="apresentacao/GALERIA.md">Gallery</a> ·
   <a href="apresentacao/GALERIA.md#auditoria-visual">Visual audit (PT)</a> ·
@@ -19,11 +19,11 @@
 
 - Track accounts, transactions, budgets and goals without signing up.
 - On Android, review Smart Sync suggestions before saving transactions.
-- Track your balance on the home screen. Plus offers [11 Android widgets](apresentacao/GALERIA.md#widgets-do-android) in three sizes each, with custom backgrounds, icons, colors and text alignment.
+- Track your balance on the home screen. Plus offers [13 Android widgets](apresentacao/GALERIA.md#widgets-do-android) in three sizes each, with custom backgrounds, icons, colors and text alignment.
 - After verification, Plus works offline for up to seven days or until the store entitlement expires, whichever comes first.
 - Optionally connect your devices to a private server for sync and browser access.
 
-> **Android upgrade** — Version 1.0 (28) is for closed testing on Google Play. Before uninstalling, export a full SQLite backup and your attachments. Check that the files are saved outside the app. [Source and build settings](COMPILACAO.json).
+> **Android upgrade** — Version 1.0 (29) is for closed testing on Google Play. Before uninstalling, export a full SQLite backup and your attachments. Check that the files are saved outside the app. [Source and build settings](COMPILACAO.json).
 
 [GPL-3.0 license](LICENSE) · [Credits and dependencies](NOTICE.md)
 

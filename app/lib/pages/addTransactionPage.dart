@@ -224,6 +224,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   void setSelectedSubCategory(TransactionCategory? category, {toggle = false}) {
+    final previous = selectedSubCategory;
     setState(() {
       if (category == null) {
         selectedSubCategory = null;
@@ -234,6 +235,13 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         selectedSubCategory = category;
       }
     });
+    final choice = selectedSubCategory ?? selectedCategory;
+    if (previous != selectedSubCategory && choice != null &&
+        !initiallySettingSelectedIncome && !isAddedToLoanObjective &&
+        choice.categoryPk != '0' && selectedType != TransactionSpecialType.credit &&
+        selectedType != TransactionSpecialType.debt) {
+      setSelectedIncome(choice.income);
+    }
     return;
   }
 
@@ -987,6 +995,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     }
     if (widget.selectedSubCategory != null) {
       selectedSubCategory = widget.selectedSubCategory;
+      if (widget.useCategorySelectedIncome) {
+        selectedIncome = selectedSubCategory!.income;
+      }
     }
     if (widget.selectedTitle != null) {
       selectedTitle = widget.selectedTitle;

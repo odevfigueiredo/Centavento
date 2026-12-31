@@ -2,6 +2,9 @@ import 'package:budget/pages/centaventoGuide.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/lume/runtime.dart';
+import 'package:budget/lume/first_run.dart' show replayTour;
+import 'package:budget/lume/android_widgets.dart' show WidgetSettingsPage;
+import 'package:budget/lume/widget_channel.dart' show hasAndroidPanels;
 import 'package:budget/lume/installments.dart';
 import 'package:budget/lume/investments_page.dart';
 import 'package:budget/widgets/mobileNavigationSettings.dart';
@@ -18,6 +21,7 @@ import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
+import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/homePage/homePage.dart';
@@ -48,7 +52,7 @@ import 'package:flutter/services.dart';
 String navigationCopy(BuildContext context, String pt, String en) =>
     Localizations.localeOf(context).languageCode == 'pt' ? pt : en;
 
-enum _Section { finances, activity, planning, data, settings }
+enum _Section { finances, activity, payments, planning, data, settings, help }
 
 class _Destination {
   const _Destination(this.section, this.icon, this.label, this.open,
@@ -105,12 +109,12 @@ List<_Destination> _destinations(BuildContext context,
       windows
           ? copy('Criar conta, categoria ou meta',
               'Create an account, category, or goal')
-          : copy('Criar outros itens', 'Create other items'),
+          : copy('Novo item', 'New item'),
       () => openNavigationCreationMenu(context),
       glyph: 'new-entry',
       description: copy('Contas, categorias, orçamentos e outros',
           'Accounts, categories, budgets and more'),
-      aliases: 'novo adicionar itens',
+      aliases: 'novo adicionar itens criar outros itens',
     ),
     _Destination(
       windows ? _Section.planning : _Section.activity,
@@ -132,9 +136,7 @@ List<_Destination> _destinations(BuildContext context,
           () => NotificationsPage()),
     page(windows ? _Section.finances : _Section.planning, 'allSpending',
         () => WalletDetailsPage(wallet: null),
-        label: windows
-            ? copy('Resumo de gastos', 'Spending summary')
-            : navBarIconsData['allSpending']!.labelLong.tr(),
+        label: copy('Resumo de gastos', 'Spending summary'),
         glyph: 'ledger',
         aliases: 'todos os gastos relatórios spending reports'),
     page(_Section.planning, 'budgets',
@@ -142,14 +144,15 @@ List<_Destination> _destinations(BuildContext context,
         glyph: 'budgets'),
     page(_Section.planning, 'goals', () => ObjectivesListPage(backButton: true),
         glyph: 'savings'),
-    page(_Section.planning, 'scheduled',
+    page(windows ? _Section.planning : _Section.payments, 'scheduled',
         () => UpcomingOverdueTransactions(overdueTransactions: null),
         label:
             windows ? copy('Pagamentos agendados', 'Scheduled payments') : null,
         glyph: 'receipt-check',
-        aliases: 'agendado por vir atrasados upcoming overdue'),
+        aliases:
+            'agendado por vir atrasados vencimentos boletos upcoming overdue'),
     _Destination(
-        _Section.planning,
+        windows ? _Section.planning : _Section.payments,
         Icons.receipt_long_outlined,
         copy('Parcelamentos', 'Installments'),
         () => pushRoute(context, const InstallmentsPage()),
@@ -159,23 +162,23 @@ List<_Destination> _destinations(BuildContext context,
         label: copy('Investimentos', 'Investments'),
         glyph: 'investments',
         aliases: 'juros compostos simulação carteira investimentos'),
-    page(_Section.planning, 'subscriptions', () => SubscriptionsPage(),
+    page(windows ? _Section.planning : _Section.payments, 'subscriptions',
+        () => SubscriptionsPage(),
         glyph: 'subscriptions'),
-    page(_Section.planning, 'loans',
+    page(windows ? _Section.planning : _Section.payments, 'loans',
         () => CreditDebtTransactions(isCredit: null),
         glyph: 'loan'),
     if (!windows)
       page(_Section.data, 'accountDetails', () => EditWalletsPage(),
           glyph: 'wallet'),
     if (useIndexedPages || pinned.contains('budgets'))
-      page(windows ? _Section.planning : _Section.data, 'budgetDetails',
-          () => EditBudgetPage(),
+      page(_Section.planning, 'budgetDetails', () => EditBudgetPage(),
           label: windows
               ? copy('Gerenciar orçamentos', 'Manage budgets')
               : 'edit-budgets'.tr(),
           aliases: 'editar orçamento'),
     if (useIndexedPages)
-      page(windows ? _Section.planning : _Section.data, 'goalsDetails',
+      page(_Section.planning, 'goalsDetails',
           () => EditObjectivesPage(objectiveType: ObjectiveType.goal),
           label: windows
               ? copy('Gerenciar metas', 'Manage goals')
@@ -197,6 +200,21 @@ List<_Destination> _destinations(BuildContext context,
       () => openLumeStudio(context, 3),
       glyph: 'backup',
       aliases: 'backups dados restauração servidor google drive cópia',
+    ),
+    if (hasAndroidPanels)
+      _Destination(
+        _Section.settings,
+        Icons.widgets_outlined,
+        copy('Widgets do Android', 'Android widgets'),
+        () => pushRoute(context, const WidgetSettingsPage()),
+        aliases: 'tela inicial atalhos personalizar widgets',
+      ),
+    _Destination(
+      _Section.settings,
+      Icons.dashboard_customize_outlined,
+      copy('Editar início', 'Customize home'),
+      () => pushRoute(context, const EditHomePage()),
+      aliases: 'painel cartões gráficos dashboard',
     ),
     _Destination(
       _Section.settings,
@@ -232,7 +250,7 @@ List<_Destination> _destinations(BuildContext context,
       ),
     if (isPlayEdition)
       _Destination(
-        _Section.settings,
+        _Section.help,
         Icons.workspace_premium_outlined,
         'Planos do Centavento',
         () => pushRoute(context, const PremiumPage()),
@@ -246,14 +264,18 @@ List<_Destination> _destinations(BuildContext context,
         description: copy('Idioma, notificações e preferências',
             'Language, notifications and preferences'),
         aliases: 'preferências ajustes'),
-    page(_Section.settings, 'about', () => AboutPage(),
+    if (appStateSettings['showFAQAndHelpLink'] == true)
+      _Destination(_Section.help, Icons.play_circle_outline_rounded,
+          copy('Rever tour', 'Replay tour'), () => replayTour(context),
+          aliases: 'tutorial introdução primeiros passos ajuda'),
+    page(_Section.help, 'about', () => AboutPage(),
         label: windows
             ? copy('Sobre o Centavento', 'About Centavento')
             : 'about-app'.tr(namedArgs: {'app': globalAppName}),
         aliases: 'versão licenças código fonte GPL créditos'),
     if (appStateSettings['showFAQAndHelpLink'] == true)
       _Destination(
-          _Section.settings,
+          _Section.help,
           Icons.help_outline_rounded,
           copy('Manual do aplicativo', 'App guide'),
           () => pushRoute(context, const CentaventoGuide()),
@@ -339,7 +361,7 @@ class DestinationDirectory extends StatelessWidget {
   }
 }
 
-String _searchText(String value) {
+String menuSearchText(String value) {
   const accents = {
     '[áàâäã]': 'a',
     '[éèêë]': 'e',
@@ -351,6 +373,43 @@ String _searchText(String value) {
   };
   return accents.entries.fold(value.toLowerCase(),
       (text, pair) => text.replaceAll(RegExp(pair.key), pair.value));
+}
+
+List<_Destination> _rankDestinations(
+  List<_Destination> ordered,
+  String input,
+  String Function(_Section) labelFor,
+) {
+  final query = menuSearchText(input.trim());
+  if (query.isEmpty) return ordered;
+  final terms = query.split(RegExp(r'\s+'));
+  final scored = <({int rank, int order, _Destination item})>[];
+  for (final (index, item) in ordered.indexed) {
+    final title = menuSearchText(item.label);
+    final aliases = menuSearchText(item.aliases);
+    final other = menuSearchText([
+      labelFor(item.section),
+      item.description,
+      aliases
+    ].whereType<String>().join(' '));
+    if (terms.every('$title $other'.contains)) {
+      final rank = title == query
+          ? 0
+          : title.startsWith(query)
+              ? 1
+              : terms.every(title.contains)
+                  ? 2
+                  : aliases.split(' ').contains(query)
+                      ? 3
+                      : 4;
+      scored.add((rank: rank, order: index, item: item));
+    }
+  }
+  scored.sort((a, b) {
+    final priority = a.rank.compareTo(b.rank);
+    return priority == 0 ? a.order.compareTo(b.order) : priority;
+  });
+  return [for (final result in scored) result.item];
 }
 
 class _WindowsDirectory extends StatefulWidget {
@@ -380,52 +439,21 @@ class _WindowsDirectoryState extends State<_WindowsDirectory> {
 
   String _labelFor(_Section section) => switch (section) {
         _Section.finances => navigationCopy(context, 'Finanças', 'Finance'),
+        _Section.payments ||
         _Section.planning =>
           navigationCopy(context, 'Planejamento', 'Planning'),
         _Section.activity ||
         _Section.data =>
           navigationCopy(context, 'Ferramentas', 'Tools'),
+        _Section.help ||
         _Section.settings =>
           navigationCopy(context, 'Preferências', 'Preferences'),
       };
 
-  List<_Destination> get _results {
-    final query = _searchText(_input.text.trim());
-    final terms = query.split(RegExp(r'\s+'));
-    final ordered = [
-      for (final section in _Section.values)
-        ...widget.items.where((item) => item.section == section),
-    ];
-    if (query.isEmpty) return ordered;
-
-    final scored = <({int rank, int order, _Destination item})>[];
-    for (final (index, item) in ordered.indexed) {
-      final title = _searchText(item.label);
-      final aliases = _searchText(item.aliases);
-      final other = _searchText([
-        _labelFor(item.section),
-        item.description,
-        aliases
-      ].whereType<String>().join(' '));
-      if (terms.every('$title $other'.contains)) {
-        final rank = title == query
-            ? 0
-            : title.startsWith(query)
-                ? 1
-                : terms.every(title.contains)
-                    ? 2
-                    : aliases.split(' ').contains(query)
-                        ? 3
-                        : 4;
-        scored.add((rank: rank, order: index, item: item));
-      }
-    }
-    scored.sort((a, b) {
-      final priority = a.rank.compareTo(b.rank);
-      return priority == 0 ? a.order.compareTo(b.order) : priority;
-    });
-    return [for (final result in scored) result.item];
-  }
+  List<_Destination> get _results => _rankDestinations([
+        for (final section in _Section.values)
+          ...widget.items.where((item) => item.section == section),
+      ], _input.text, _labelFor);
 
   KeyEventResult _onSearchKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -623,7 +651,8 @@ class _DestinationRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final description = item.description;
-    final iconColor = selected ? colors.primary : colors.onSurfaceVariant;
+    final iconColor =
+        selected ? colors.primary : _menuTint(colors, item.section);
     final radius = centaventoInputRadius(context);
     return Material(
       type: MaterialType.transparency,
@@ -639,11 +668,11 @@ class _DestinationRow extends StatelessWidget {
           color: iconColor,
           selected: selected,
           child: item.glyph == null
-              ? Icon(item.icon, size: 19, color: iconColor)
+              ? Icon(item.icon, size: 20, color: iconColor)
               : CentaventoGlyph(
                   name: item.glyph!,
                   fallback: item.icon,
-                  size: 19,
+                  size: 21,
                   color: iconColor,
                 ),
         ),
@@ -687,10 +716,13 @@ class _Directory extends StatefulWidget {
 
 class _DirectoryState extends State<_Directory> {
   final _input = TextEditingController();
+  final _dialogScroll = ScrollController();
+  ScrollController get _scroll => widget.scrollController ?? _dialogScroll;
   String _query = '';
 
   @override
   void dispose() {
+    _dialogScroll.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -699,43 +731,72 @@ class _DirectoryState extends State<_Directory> {
       switch (section) {
         _Section.finances => navigationCopy(context, 'Finanças', 'Finance'),
         _Section.activity => navigationCopy(context, 'Dia a dia', 'Everyday'),
+        _Section.payments => navigationCopy(context, 'Pagamentos', 'Payments'),
         _Section.planning =>
           navigationCopy(context, 'Planejamento', 'Planning'),
         _Section.data => navigationCopy(
             context, 'Organização e dados', 'Organization and data'),
         _Section.settings =>
-          navigationCopy(context, 'Preferências', 'Preferences'),
+          navigationCopy(context, 'Personalização', 'Personalization'),
+        _Section.help =>
+          navigationCopy(context, 'Ajuda e conta', 'Help and account'),
       };
 
-  List<_Destination> _matching(BuildContext context) {
-    final query = _searchText(_query.trim());
-    if (query.isEmpty) return widget.items;
-    // Enter opens the first result. Prefer a named tool to a mention in a description.
-    final exact = widget.items
-        .where((item) => _searchText(item.label) == query)
-        .toList(growable: false);
-    if (exact.isNotEmpty) return exact;
-    final terms = query.split(RegExp(r'\s+'));
-    return widget.items.where((entry) {
-      final text = _searchText([
-        entry.label,
-        entry.description ?? '',
-        entry.aliases,
-        sectionTitle(context, entry.section),
-      ].join(' '));
-      return terms.every(text.contains);
-    }).toList(growable: false);
+  void _search(String value) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _query = value);
+  }
+
+  void _select(_Destination item) {
+    FocusScope.of(context).unfocus();
+    widget.onSelected(item);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final entries = _matching(context);
-    final groups = {
-      for (final section in _Section.values)
-        section: entries.where((item) => item.section == section).toList(),
-    };
     final isDialog = widget.autofocus;
+    final searching = _query.trim().isNotEmpty;
+    final entries = _rankDestinations(
+        widget.items, _query, (section) => sectionTitle(context, section));
+    final query = menuSearchText(_query.trim());
+    if (searching &&
+        entries.isNotEmpty &&
+        menuSearchText(entries.first.label) == query) {
+      entries.removeWhere((item) => menuSearchText(item.label) != query);
+    }
+
+    // Only promote tools that are not already pinned to the bottom bar.
+    final shortcuts = <_Destination>[];
+    _Destination? settings;
+    if (!searching && !isDialog) {
+      for (final key in [
+        'accountDetails',
+        'categoriesDetails',
+        'scheduled',
+        'goals'
+      ]) {
+        shortcuts.addAll(entries.where((item) => item.pageKey == key));
+      }
+      settings =
+          entries.where((item) => item.pageKey == 'settings').firstOrNull;
+    }
+    final groups = <String, List<_Destination>>{};
+    if (searching) {
+      if (entries.isNotEmpty) {
+        groups[navigationCopy(context, 'Resultados', 'Results')] = entries;
+      }
+    } else {
+      for (final section in _Section.values) {
+        final items = entries
+            .where((item) =>
+                item.section == section &&
+                !shortcuts.contains(item) &&
+                item != settings)
+            .toList();
+        if (items.isNotEmpty) groups[sectionTitle(context, section)] = items;
+      }
+    }
 
     return SafeArea(
       left: false,
@@ -745,18 +806,26 @@ class _DirectoryState extends State<_Directory> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 12, 10),
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 8, 12, 8),
               child: Row(
                 children: [
                   const CentaventoLogo(size: 30),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      navigationCopy(context, 'Explorar', 'Explore'),
+                      isDialog
+                          ? navigationCopy(context, 'Explorar', 'Explore')
+                          : 'more'.tr(),
                       style: theme.textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
+                  if (settings != null)
+                    IconButton(
+                      tooltip: settings.label,
+                      onPressed: () => _select(settings!),
+                      icon: const Icon(Icons.settings_outlined),
+                    ),
                   if (isDialog)
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -767,7 +836,7 @@ class _DirectoryState extends State<_Directory> {
               ),
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
               child: TextField(
                 controller: _input,
                 autofocus: isDialog,
@@ -778,35 +847,34 @@ class _DirectoryState extends State<_Directory> {
                           130 + MediaQuery.textScalerOf(context).scale(160)
                       ? navigationCopy(context, 'Buscar', 'Search')
                       : navigationCopy(
-                          context, 'Buscar ferramenta', 'Find a tool'),
+                          context, 'Buscar no menu', 'Search menu'),
                   onClear: _query.isNotEmpty
                       ? () {
                           _input.clear();
-                          setState(() => _query = '');
+                          _search('');
                         }
                       : null,
                   clearLabel:
                       navigationCopy(context, 'Limpar busca', 'Clear search'),
                 ),
-                onChanged: (value) => setState(() => _query = value),
+                onChanged: _search,
                 onSubmitted: (_) {
                   if (_query.trim().isNotEmpty && entries.isNotEmpty) {
-                    widget.onSelected(entries.first);
+                    _select(entries.first);
                   }
                 },
               ),
             ),
-            const SizedBox(height: 12),
-            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            const SizedBox(height: 6),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) => SingleChildScrollView(
-                  controller: widget.scrollController,
+                  controller: _scroll,
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 24),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
                   child: Align(
-                    alignment: AlignmentDirectional.topStart,
+                    alignment: AlignmentDirectional.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1060),
                       child: entries.isEmpty
@@ -821,24 +889,29 @@ class _DirectoryState extends State<_Directory> {
                               ),
                             )
                           : Wrap(
-                              spacing: 22,
+                              spacing: 16,
                               runSpacing: 20,
                               children: [
+                                if (shortcuts.isNotEmpty)
+                                  _QuickTools(
+                                      items: shortcuts, onSelected: _select),
                                 for (final group in groups.entries)
-                                  if (group.value.isNotEmpty)
-                                    SizedBox(
-                                      width: constraints.maxWidth >= 680
-                                          ? (constraints.maxWidth
-                                                      .clamp(0, 1100) -
-                                                  62) /
-                                              2
-                                          : double.infinity,
-                                      child: _DestinationGroup(
-                                        label: sectionTitle(context, group.key),
-                                        items: group.value,
-                                        onSelected: widget.onSelected,
-                                      ),
+                                  SizedBox(
+                                    width: !searching &&
+                                            constraints.maxWidth >= 680 &&
+                                            MediaQuery.textScalerOf(context)
+                                                    .scale(14) <=
+                                                20
+                                        ? (constraints.maxWidth.clamp(0, 1092) -
+                                                48) /
+                                            2
+                                        : double.infinity,
+                                    child: _DestinationGroup(
+                                      label: group.key,
+                                      items: group.value,
+                                      onSelected: _select,
                                     ),
+                                  ),
                                 if (widget.end != null && _query.trim().isEmpty)
                                   widget.end!,
                               ],
@@ -852,6 +925,82 @@ class _DirectoryState extends State<_Directory> {
         ),
       ),
     );
+  }
+}
+
+Color _menuTint(ColorScheme colors, _Section section) {
+  final dark = colors.brightness == Brightness.dark;
+  return switch (section) {
+    _Section.payments =>
+      dark ? const Color(0xffffbf81) : const Color(0xff9b4d11),
+    _Section.data => dark ? const Color(0xffaebfff) : const Color(0xff3955a3),
+    _Section.planning =>
+      dark ? const Color(0xffd0afff) : const Color(0xff74469b),
+    _ => colors.primary,
+  };
+}
+
+class _QuickTools extends StatelessWidget {
+  const _QuickTools({required this.items, required this.onSelected});
+
+  final List<_Destination> items;
+  final ValueChanged<_Destination> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Color tint(_Destination item) => item.pageKey == 'accountDetails'
+        ? theme.colorScheme.primary
+        : _menuTint(theme.colorScheme, item.section);
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final minWidth = MediaQuery.textScalerOf(context).scale(12) * 6;
+      final count = width >= items.length * minWidth
+          ? items.length
+          : width >= minWidth * 2
+              ? 2
+              : 1;
+      return Wrap(
+        runSpacing: 6,
+        children: [
+          for (final item in items)
+            SizedBox(
+              width: width / count,
+              child: Semantics(
+                button: true,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: centaventoInputRadius(context),
+                    onTap: () => onSelected(item),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(children: [
+                        CentaventoIconBadge(
+                          color: tint(item),
+                          size: 48,
+                          child: item.glyph == null
+                              ? Icon(item.icon, color: tint(item), size: 24)
+                              : CentaventoGlyph(
+                                  name: item.glyph!,
+                                  fallback: item.icon,
+                                  color: tint(item),
+                                  size: 24),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(item.label,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w600, letterSpacing: 0)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    });
   }
 }
 
@@ -872,28 +1021,34 @@ class _DestinationGroup extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 0, 7),
-          child: Text(label,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-              )),
+          child: Semantics(
+              header: true,
+              child: Text(label,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ))),
         ),
         Material(
           color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: centaventoInputRadius(context),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
+          shape: theme.cardTheme.shape,
+          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.all(5),
             child: Column(
               children: [
-                for (final item in items)
+                for (final (index, item) in items.indexed) ...[
+                  if (index > 0)
+                    Divider(
+                        indent: 62,
+                        endIndent: 12,
+                        height: 1,
+                        color: scheme.outlineVariant.withOpacity(.55)),
                   _DestinationRow(
                     item: item,
                     selected: false,
                     onTap: () => onSelected(item),
                   ),
+                ],
               ],
             ),
           ),

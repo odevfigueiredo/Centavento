@@ -174,7 +174,7 @@ void main() {
     await tester.enterText(_name, '  Categoria de teste  ');
     await tester.pumpAndSettle();
     expect(find.text('Informe um nome.'), findsNothing);
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Receita'));
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Renda'));
 
     await _tapVisible(tester, find.text('Escolher ícone'));
     await planning.waitVisible(tester, find.byType(SelectCategoryImage));

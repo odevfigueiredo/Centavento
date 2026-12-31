@@ -27,6 +27,7 @@ class SmartSyncController extends ChangeNotifier {
   final MethodChannel channel;
   final bool Function()? serverConfigured;
   final SmartLedger _ledger;
+  FinanceDatabase get database => _ledger.db;
   SmartOptions options = const SmartOptions();
   SmartMode get effectiveMode =>
       playAccess.plan.automatic ? options.mode : SmartMode.assisted;
@@ -141,8 +142,7 @@ class SmartSyncController extends ChangeNotifier {
     categoryDetails = {
       for (final c in cats)
         if (parents.containsKey(c.categoryPk) ||
-            (c.categoryPk != '0' &&
-                parents[c.mainCategoryPk]?.income == c.income))
+            (c.categoryPk != '0' && parents.containsKey(c.mainCategoryPk)))
           c.categoryPk: c
     };
     categories = categoryDetails.map((id, c) => MapEntry(id, c.name));
@@ -150,6 +150,20 @@ class SmartSyncController extends ChangeNotifier {
       for (final c in cats)
         if (c.income) c.categoryPk
     };
+    // A changed default can invalidate an old suggestion. Re-evaluate
+    // pending suggestions only, without posting them or changing history.
+    items = [
+      for (final item in items)
+        if (item.state == SmartState.pending &&
+            item.decision.categoryId != null &&
+            (!categories.containsKey(item.decision.categoryId) ||
+                incomeCategories.contains(item.decision.categoryId) !=
+                    item.event.income))
+          item.copyWith(
+              decision: _classify(item.event, conflict: item.conflict))
+        else
+          item
+    ];
   }
 
   Future<Map> _status() async {
