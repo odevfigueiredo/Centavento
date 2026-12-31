@@ -29,7 +29,7 @@ async function route(req,env) {
   }
   if (req.method==='OPTIONS') return new Response(null,{status:204});
   if (path==='/exclusao') return new Response(null,{status:302,headers:{
-    Location:'https://odevfigueiredo.github.io/Centavento-Play/exclusao.html'}});
+    Location:'https://odevfigueiredo.github.io/Centavento/exclusao.html'}});
   requireOk(routes.has(path) || ['/login','/callback','/health'].includes(path),404);
   requireOk(req.method===(routes.has(path)?'POST':'GET'),405);
   requireOk(env.LIMITER && env.STORAGE_KEY && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_CLIENT_ID,503);

@@ -52,4 +52,4 @@ Para a capa, renderizamos o painel em 1360 × 850 e a tela de aparência em 390 
 
 Na versão 1.0 (29), os testes automatizados cobrem a recuperação do Plus, a expiração do acesso e os atalhos dos widgets. Ainda é importante conferir os gestos em diferentes telas iniciais do Android. A compatibilidade das bibliotecas de cobrança com a GPLv3 continua sem confirmação.
 
-[Privacidade](https://odevfigueiredo.github.io/Centavento-Play/privacidade.html) · [Exclusão de conta e dados](https://odevfigueiredo.github.io/Centavento-Play/exclusao.html) · [Suporte](mailto:figueiredomotion@gmail.com) · [Versões e código-fonte](https://odevfigueiredo.github.io/Centavento-Play/fontes.html)
+[Privacidade](https://odevfigueiredo.github.io/Centavento/privacidade.html) · [Exclusão de conta e dados](https://odevfigueiredo.github.io/Centavento/exclusao.html) · [Suporte](mailto:figueiredomotion@gmail.com) · [Versões e código-fonte](https://odevfigueiredo.github.io/Centavento/fontes.html)

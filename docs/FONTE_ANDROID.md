@@ -8,6 +8,8 @@ Use Flutter 3.24.5, Dart 3.5.4, JDK 17, Android SDK 34, 35 e 36, Build Tools 35.
 
 ## Recompilação
 
+No repositório unificado, a branch `main` usa os novos endereços de privacidade e das fontes. Para reproduzir uma edição anterior à mudança, use o código e o `COMPILACAO.json` originais do [ZIP daquela versão](https://odevfigueiredo.github.io/Centavento/fontes.html).
+
 1. Abra PowerShell na pasta Centavento extraída do ZIP. Entre em app, rode `flutter pub get` e `flutter test --no-pub`, depois volte à raiz. Os testes de extratos privados são opcionais.
 2. Para gerar uma nova prévia isolada com seletor de planos, execute `./scripts/build-play.ps1 -Preview`. O código padrão desta edição é 18, com nome 1.0. Para recompilar um pacote anterior, use os parâmetros de COMPILACAO.json. A pasta dist/play recebe um AAB sem assinatura e o ZIP da fonte como arquivos separados.
 3. Para reproduzir os parâmetros do binário recebido, execute o bloco abaixo após resolver as dependências. Use sua própria configuração e sua própria chave para distribuir qualquer versão modificada. A integração opcional de cobrança requer avaliar os termos dos SDKs antes de distribuir.
